@@ -27,7 +27,7 @@ The game crosses Northern Ireland, with a landmark in each place: Belfast, Derry
 
 ## Features
 
-- 40 questions, each with its own answer bank
+- 54 questions, each with its own answer bank
 - A daily run, plus Java, Python, Web, Linux and systems, General coding and Mixed packs
 - Accepts small typos and alternative spellings
 - 30 second, 60 second or no timer
@@ -62,5 +62,7 @@ Questions are in the `Q` list in `index.html`. Copy an existing one and change i
     'abstract,interface',       // 70%
     'synchronized,volatile']}   // 100% rarest answers
 ```
+
+Add new questions at the end of the list. Give each one a `from` number, the daily run it can first appear in, so a run people are already playing doesn't change.
 
 Commas separate answers. Use `|` for other spellings of the same answer, such as `JavaScript|js`.
