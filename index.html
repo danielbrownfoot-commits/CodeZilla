@@ -494,7 +494,8 @@ const GOAT='https://codezilla.goatcounter.com';
 if(location.hostname.endsWith('.github.io')){
   window.goatcounter={path:'/CodeZilla/'};
   const tag=document.createElement('script');tag.async=true;tag.src='https://gc.zgo.at/count.js';tag.dataset.goatcounter=GOAT+'/count';document.head.append(tag);
-  fetch(GOAT+'/counter/TOTAL.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.count){$('hits').textContent=`${d.count} ${d.count==='1'?'visit':'visits'} so far`;$('hits').hidden=false}}).catch(()=>{});
+  // the hour on the end stops an old "not allowed" reply being remembered
+  fetch(GOAT+'/counter/TOTAL.json?hour='+Math.floor(Date.now()/36e5),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.count&&d.count!=='0'){$('hits').textContent=`${d.count} ${d.count==='1'?'visit':'visits'} so far`;$('hits').hidden=false}}).catch(()=>{});
 }
 
 window.CZ={Q,check,build}; // handy for testing answers in the console: CZ.check(CZ.Q[0],'zig')
