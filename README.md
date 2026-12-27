@@ -33,6 +33,10 @@ The game crosses Northern Ireland, with a landmark in each place: Belfast, Derry
 - 30 second, 60 second or no timer
 - City and monster drawn in code on an HTML canvas, with no image files
 
+## Visitor count
+
+The live page counts visits with [GoatCounter](https://www.goatcounter.com/), which uses no cookies. If you copy this project, change or remove the `GOAT` address in `index.html`.
+
 ## Run it
 
 Open `index.html` in a browser. There is nothing to install or build.
