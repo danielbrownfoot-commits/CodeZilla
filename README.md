@@ -9,7 +9,7 @@ Inspired by the rare-answer format of [Krillion](https://krillion.io). This is a
 1. Pick today's run or a question pack.
 2. Type one answer to the question. Wrong answers can be retried until the timer ends.
 3. If the answer is in the bank, Codezilla attacks.
-4. After seven cities you get a total damage score.
+4. After all seven places you get a total damage score.
 
 | Rarity | City destroyed |
 | --- | --- |
@@ -20,6 +20,10 @@ Inspired by the rare-answer format of [Krillion](https://krillion.io). This is a
 | Total segfault | 100% |
 
 Rarity is currently a hand-made estimate, not based on real player data.
+
+## The cities
+
+The game crosses Northern Ireland, with a landmark in each place: Belfast, Derry/Londonderry, Lisburn, Newry, Armagh, Bangor and Portrush.
 
 ## Features
 

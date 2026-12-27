@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Codezilla</title>
-<meta name="claude:search" content="Codezilla is a mobile rare-answer trivia game about programming. A giant monster stands over a cartoon city, a coding question appears, and the player types an answer. The rarer the accepted answer, the more of the city is destroyed, over seven cities. It has a daily run and packs for Java, Python, web, and Linux. Similar in style to Krillion.">
+<meta name="claude:search" content="Codezilla is a mobile rare-answer trivia game about programming. A giant monster stands over a cartoon city, a coding question appears, and the player types an answer. The rarer the accepted answer, the more of the city is destroyed, over seven places in Northern Ireland, each with a local landmark. It has a daily run and packs for Java, Python, web, and Linux. Similar in style to Krillion.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap">
 <style>
 /* One poster palette in both themes: teal ground, coral monster, yellow accent */
@@ -48,7 +48,7 @@ button{border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
   <canvas id="cv" aria-label="A giant monster facing a city"></canvas>
   <div id="hud">
     <button id="quit" aria-label="Quit to menu" hidden>✕</button>
-    <div id="city"><b>Codezilla</b><span>Seven cities are in the way</span></div>
+    <div id="city"><b>Codezilla</b><span>Northern Ireland is in the way</span></div>
     <button id="snd" aria-label="Sound" aria-pressed="false">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="sndon" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/><path id="sndoff" d="M17 9l5 6M22 9l-5 6"/></svg>
     </button>
@@ -254,13 +254,13 @@ function check(q,raw){
 const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const CITIES=[
- {n:'Loopdon',sky:['#ff9e5e','#ffd98a'],far:'#e8875a',b:['#7a2e3a','#93404a','#64242f'],w:'#ffdf8f'},
- {n:'Tokenyo',sky:['#ff8fa3','#ffd6c9'],far:'#ef7f95',b:['#2d4a7c','#3b5d97','#223a63'],w:'#ffe9a8'},
- {n:'New Stack City',sky:['#6ec6e8','#d8f1f3'],far:'#83bcd2',b:['#8a4b32','#a65f40','#6b3723'],w:'#ffe08a'},
- {n:'Parsis',sky:['#f7b2c4','#fff0d9'],far:'#dfa3b4',b:['#5b6b8c','#7383a5','#47546f'],w:'#fff1b5'},
- {n:'Cairoutine',sky:['#ffc04d','#fff0b8'],far:'#e8a944',b:['#a65a2a','#c07238','#84431d'],w:'#fff0b0'},
- {n:'Sydnode',sky:['#4db4d6','#c9f0e6'],far:'#55a4b9',b:['#1f5d73','#2f748c','#174757'],w:'#ffe79a'},
- {n:'Rio de Janerror',sky:['#ff7f6b','#ffe08f'],far:'#d9665f',b:['#2c6e63','#3b887a','#1f544b'],w:'#ffe79a'}];
+ {n:'Belfast',sky:['#ff9e5e','#ffd98a'],far:'#e8875a',b:['#7a2e3a','#93404a','#64242f'],w:'#ffdf8f'},
+ {n:'Derry/Londonderry',sky:['#ff8fa3','#ffd6c9'],far:'#ef7f95',b:['#2d4a7c','#3b5d97','#223a63'],w:'#ffe9a8'},
+ {n:'Lisburn',sky:['#6ec6e8','#d8f1f3'],far:'#83bcd2',b:['#8a4b32','#a65f40','#6b3723'],w:'#ffe08a'},
+ {n:'Newry',sky:['#f7b2c4','#fff0d9'],far:'#dfa3b4',b:['#5b6b8c','#7383a5','#47546f'],w:'#fff1b5'},
+ {n:'Armagh',sky:['#ffc04d','#fff0b8'],far:'#e8a944',b:['#a65a2a','#c07238','#84431d'],w:'#fff0b0'},
+ {n:'Bangor',sky:['#4db4d6','#c9f0e6'],far:'#55a4b9',b:['#1f5d73','#2f748c','#174757'],w:'#ffe79a'},
+ {n:'Portrush',sky:['#ff7f6b','#ffe08f'],far:'#d9665f',b:['#2c6e63','#3b887a','#1f544b'],w:'#ffe79a'}];
 let W=400,H=260,S=1,city=0,blds=[],lm={fall:0,down:0},parts=[],shake=0,beam=0,beamTo=0,jaw=0,mood='idle',T=0,step=0;
 const rnd=s=>()=>((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,((s^s>>>14)>>>0)/4294967296));
 function setCity(i){
@@ -288,15 +288,32 @@ function landmark(){ // invented toy versions, drawn round x=0 with base at y=0
   const g=H-26,{l}=box(),x=l+(W-l)*.56;
   if(lm.fall>=1)return;
   cx.save();cx.beginPath();cx.rect(0,0,W,g);cx.clip();cx.translate(x,g+lm.fall*lm.fall*200);cx.rotate(lm.fall*.25);
-  cx.fillStyle=['#c98f3c','#e0453f','#5a7d92','#6d5560','#d99a3a','#fff7ea','#3a8a5f'][city];
-  const dark='#0003',lite='#fff6d8';
-  if(city==0){cx.fillRect(-13,-160,26,160);poly([[-15,-158],[0,-200],[15,-158]]);cx.fillStyle=lite;cx.beginPath();cx.arc(0,-142,10,0,7);cx.fill();cx.strokeStyle='#4a2020';cx.lineWidth=2;cx.beginPath();cx.moveTo(0,-149);cx.lineTo(0,-142);cx.lineTo(5,-139);cx.stroke();cx.fillStyle=dark;cx.fillRect(-13,-160,8,160)}
-  if(city==1){for(let i=0;i<5;i++){const y=-i*36,w=34-i*4;cx.fillStyle='#f6e2c4';cx.fillRect(-w*.6,y-30,w*1.2,31);cx.fillStyle='#e0453f';cx.beginPath();cx.moveTo(-w-6,y-26);cx.quadraticCurveTo(-w*.6,y-32,-w*.5,y-40);cx.lineTo(w*.5,y-40);cx.quadraticCurveTo(w*.6,y-32,w+6,y-26);cx.fill()}cx.fillRect(-1.5,-208,3,26)}
-  if(city==2){cx.fillRect(-24,-110,48,110);cx.fillRect(-17,-150,34,42);cx.fillRect(-10,-176,20,28);poly([[-4,-175],[0,-212],[4,-175]]);cx.fillStyle=lite;for(let y=-168;y<-8;y+=12)for(const dx of[-6,2])cx.fillRect(dx,y,4,6);cx.fillStyle=dark;cx.fillRect(-24,-110,10,110)}
-  if(city==3){cx.strokeStyle=cx.fillStyle;cx.lineWidth=6;cx.beginPath();cx.moveTo(-38,0);cx.quadraticCurveTo(-8,-70,-2,-196);cx.moveTo(38,0);cx.quadraticCurveTo(8,-70,2,-196);cx.stroke();cx.fillRect(-27,-58,54,7);cx.fillRect(-15,-108,30,6);cx.lineWidth=2;cx.beginPath();for(let i=0;i<6;i++){const y=-60-i*20,w=17-i*2.4;cx.moveTo(-w,y);cx.lineTo(w-2,y-20);cx.moveTo(w,y);cx.lineTo(2-w,y-20)}cx.stroke()}
-  if(city==4){poly([[-92,0],[-14,-150],[64,0]]);cx.fillStyle='#b87625';poly([[-14,-150],[64,0],[16,0]]);cx.fillStyle='#e8b052';poly([[26,0],[74,-86],[122,0]]);cx.fillStyle='#b87625';poly([[74,-86],[122,0],[92,0]])}
-  if(city==5){for(const[a,h,w]of[[-62,96,58],[-24,150,72],[26,112,60]]){cx.fillStyle='#fff7ea';cx.beginPath();cx.moveTo(a,0);cx.quadraticCurveTo(a-6,-h*.7,a+w,-h);cx.quadraticCurveTo(a+w*.95,-h*.4,a+w*.72,0);cx.fill();cx.fillStyle='#c9dfe0';cx.beginPath();cx.moveTo(a+w*.72,0);cx.quadraticCurveTo(a+w*.95,-h*.4,a+w,-h);cx.quadraticCurveTo(a+w*.62,-h*.5,a+w*.5,0);cx.fill()}}
-  if(city==6){cx.beginPath();cx.moveTo(-70,0);cx.bezierCurveTo(-46,-60,-40,-188,-2,-186);cx.bezierCurveTo(34,-184,34,-60,66,0);cx.fill();cx.fillStyle=dark;cx.beginPath();cx.moveTo(-2,-186);cx.bezierCurveTo(34,-184,34,-60,66,0);cx.lineTo(18,0);cx.bezierCurveTo(16,-90,14,-160,-2,-186);cx.fill()}
+  const dark='#0003',lite='#fff6d8',F=c=>cx.fillStyle=c;
+  const clockFace=(y,r)=>{F(lite);cx.beginPath();cx.arc(0,y,r,0,7);cx.fill();cx.strokeStyle='#3a2020';cx.lineWidth=2;cx.beginPath();cx.moveTo(0,y-r*.7);cx.lineTo(0,y);cx.lineTo(r*.5,y+r*.3);cx.stroke()};
+  if(city==0){ // Belfast: the two yellow shipyard cranes
+    for(const[a,h,w,c,d]of[[-34,150,84,'#e0a800','#b98600'],[-62,188,128,'#ffcf1f','#d9a400']]){
+      F(d);poly([[a+w-20,-h],[a+w-10,-h],[a+w+2,0],[a+w-7,0]]);poly([[a+w-20,-h],[a+w-11,-h],[a+w-26,0],[a+w-34,0]]);
+      F(c);cx.fillRect(a+4,-h,13,h);cx.fillRect(a-8,-h-13,w+16,16);F(d);cx.fillRect(a-8,-h-1,w+16,4);cx.fillRect(a+w*.45,-h+3,16,9);cx.fillRect(a+w*.45+7,-h+12,2,34)}
+  }
+  if(city==1){ // the Guildhall clock tower
+    F('#b5523c');cx.fillRect(-54,-104,108,104);poly([[-58,-104],[-40,-132],[40,-132],[58,-104]]);cx.fillRect(-15,-166,30,166);
+    F('#4d6b63');poly([[-18,-165],[0,-198],[18,-165]]);cx.fillRect(-1,-206,2,12);F('#b5523c');for(const x of[-17,12])cx.fillRect(x,-176,5,14);clockFace(-148,10);F(dark);cx.fillRect(-15,-166,8,166)}
+  if(city==2){ // Lisburn: cathedral spire
+    F('#8b8f94');cx.fillRect(-17,-128,34,128);F('#a9adb0');poly([[-14,-127],[0,-204],[14,-127]]);F('#8b8f94');for(const x of[-19,12])poly([[x,-126],[x+3.5,-144],[x+7,-126]]);
+    F('#4b5560');for(const y of[-116,-78]){cx.beginPath();cx.roundRect(-6,y,12,24,[6,6,0,0]);cx.fill()}F(dark);cx.fillRect(-17,-128,10,128);poly([[-14,-127],[0,-204],[-5,-127]])}
+  if(city==3){ // Newry: the tall railway viaduct with a train
+    F('#a79c90');cx.beginPath();cx.rect(l-x-20,-162,W-l+60,162);for(let a=l-x-6;a<W-x+30;a+=36){cx.moveTo(a,0);cx.lineTo(a,-128);cx.arc(a+12,-128,12,Math.PI,0);cx.lineTo(a+24,0);cx.closePath()}cx.fill('evenodd');
+    F('#7f756b');cx.fillRect(l-x-20,-165,W-l+60,6);F('#1f6f8b');cx.beginPath();cx.roundRect(-66,-187,118,22,[4,12,2,2]);cx.fill();F(lite);for(let i=0;i<8;i++)cx.fillRect(-60+i*13,-182,8,7);F('#ffd23f');cx.fillRect(-66,-171,118,3)}
+  if(city==4){ // Armagh: the two cathedrals
+    F('#b9b2a6');cx.fillRect(-46,-112,58,112);for(const a of[-46,-8]){F('#b9b2a6');cx.fillRect(a,-140,20,140);F('#8f8a80');poly([[a-2,-139],[a+10,-202],[a+22,-139]]);F('#4b4a52');cx.fillRect(a+7,-128,6,16)}
+    F('#4b6b8c');cx.beginPath();cx.arc(-17,-98,8,0,7);cx.fill();
+    F('#a8694f');cx.fillRect(52,-146,38,146);for(let i=0;i<4;i++)cx.fillRect(52+i*10,-153,7,8);F('#4b3a35');for(const a of[60,75])cx.fillRect(a,-132,7,18);F(dark);cx.fillRect(52,-146,10,146)}
+  if(city==5){ // Bangor: yachts in the marina
+    for(const[a,h,c]of[[-62,150,'#ffd23f'],[0,196,'#fff7ea'],[62,162,'#ff7a5c']]){F('#5a4636');cx.fillRect(a-1.5,-h-4,3,h);F(c);cx.beginPath();cx.moveTo(a+3,-h);cx.quadraticCurveTo(a+40,-h*.55,a+38,-26);cx.lineTo(a+3,-26);cx.fill();F('#d9e8ea');cx.beginPath();cx.moveTo(a-3,-h+12);cx.quadraticCurveTo(a-14,-h*.5,a-26,-26);cx.lineTo(a-3,-26);cx.fill()}}
+  if(city==6){ // Portrush: the big wheel by the beach
+    const Y=-118,R=72,ro=calm?0:T*.25;cx.strokeStyle='#fff7ea';cx.lineWidth=6;cx.beginPath();cx.moveTo(0,Y);cx.lineTo(-34,0);cx.moveTo(0,Y);cx.lineTo(34,0);cx.stroke();
+    cx.lineWidth=5;cx.beginPath();cx.arc(0,Y,R,0,7);cx.stroke();cx.lineWidth=2;cx.beginPath();for(let i=0;i<10;i++){const a=ro+i*Math.PI/5;cx.moveTo(0,Y);cx.lineTo(Math.cos(a)*R,Y+Math.sin(a)*R)}cx.stroke();
+    for(let i=0;i<10;i++){const a=ro+i*Math.PI/5;F(['#ffd23f','#3f7fd0','#8a3ea8'][i%3]);cx.beginPath();cx.roundRect(Math.cos(a)*R-7,Y+Math.sin(a)*R-2,14,13,4);cx.fill()}F('#ffd23f');cx.beginPath();cx.arc(0,Y,8,0,7);cx.fill()}
   cx.restore();
 }
 function monster(){
@@ -395,7 +412,7 @@ function dailySet(){const per=Math.floor(Q.length/7),d=dayNo+7000,bl=Math.floor(
 function show(id){for(const s of['home','play','res','end'])$(s).hidden=s!==id;phase=id;$('panel').scrollTop=0;$('quit').hidden=id=='home';$('clock').hidden=id!='play'||!limit;$('pct').hidden=id=='home'||id=='end'}
 function head(a,b){$('city').innerHTML=`<b>${esc(a)}</b><span>${esc(b)}</span>`}
 function home(){
-  token++;run=null;ans.blur();setCity(dayNo%7);mood='idle';beam=0;show('home');head('Codezilla','Seven cities are in the way');
+  token++;run=null;ans.blur();setCity(0);mood='idle';beam=0;show('home');head('Codezilla','Northern Ireland is in the way');
   const d=mem.get('daily',null);$('daily').textContent=d&&d.day==dayNo?`Today's run: ${avg(d.res)}% destroyed`:"Play today's run";
   $('packs').innerHTML=Object.entries(PACKS).map(([k,[n,s]])=>{const b=mem.get('best-'+k,0);return`<button class="alt" data-k="${k}">${n}<small>${b?`Best: ${b}%`:s}</small></button>`}).join('');
   $('times').innerHTML=TIMES.map(([v,n])=>`<button data-v="${v}" aria-pressed="${v==limit}">${n}</button>`).join('');
@@ -452,13 +469,13 @@ function finish(){
 }
 function ending(){
   const s=avg(run.res);mood=s?'happy':'sad';beam=0;show('end');head(run.mode=='daily'?`Daily run ${dayNo}`:PACKS[run.mode][0]+' pack','Final damage');
-  $('tot').textContent=s+'%';$('line').textContent=s>=80?'of the world is rubble. Legendary.':s>=50?'of the world is rubble. Terrifying work.':s>=25?'of the world is rubble. A good stomp.':'of the world is rubble. The rare answers do the damage.';
+  $('tot').textContent=s+'%';$('line').textContent=s>=80?'of Northern Ireland is rubble. Legendary.':s>=50?'of Northern Ireland is rubble. Terrifying work.':s>=25?'of Northern Ireland is rubble. A good stomp.':'of Northern Ireland is rubble. The rare answers do the damage.';
   $('rows').innerHTML=run.res.map((r,i)=>`<div><i style="width:${r.p}%"></i><span>${CITIES[i].n}: ${esc(r.a)}</span><b>${r.p}%</b></div>`).join('');
   $('again').textContent=run.mode=='daily'?'Play a mixed run':'Play again';$('copy').textContent='Copy result';
 }
 $('again').onclick=()=>start(run.mode=='daily'?'all':run.mode);
 $('menu').onclick=$('quit').onclick=home;
-$('copy').onclick=async()=>{const sq=['⬜','🟩','🟨','🟧','🟥','💥'],t=`Codezilla ${run.mode=='daily'?'daily '+dayNo:PACKS[run.mode][0]}\n${run.res.map(r=>sq[r.t+1]).join('')}\n${avg(run.res)}% of the world destroyed`;try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy was blocked'}};
+$('copy').onclick=async()=>{const sq=['⬜','🟩','🟨','🟧','🟥','💥'],t=`Codezilla ${run.mode=='daily'?'daily '+dayNo:PACKS[run.mode][0]}\n${run.res.map(r=>sq[r.t+1]).join('')}\n${avg(run.res)}% of Northern Ireland destroyed`;try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy was blocked'}};
 $('daily').onclick=()=>{const d=mem.get('daily',null);if(d&&d.day==dayNo){run={mode:'daily',ids:d.ids,i:7,res:d.res};ending()}else start('daily')};
 $('packs').onclick=e=>{const b=e.target.closest('button');if(b)start(b.dataset.k)};
 $('times').onclick=e=>{const b=e.target.closest('button');if(b){limit=+b.dataset.v;mem.set('limit',limit);for(const x of $('times').children)x.setAttribute('aria-pressed',x==b)}};
