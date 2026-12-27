@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codezilla</title>
+<meta name="claude:search" content="Codezilla is a mobile rare-answer trivia game about programming. A giant monster stands over a cartoon city, a coding question appears, and the player types an answer. The rarer the accepted answer, the more of the city is destroyed, over seven cities. It has a daily run and packs for Java, Python, web, and Linux. Similar in style to Krillion.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* One poster palette in both themes: teal ground, coral monster, yellow accent */
+:root{color-scheme:dark;--bg:#06343a;--deep:#04262b;--lift:#0d4a50;--ink:#fff;--soft:#b9dcdc;--hot:#ff5d73;--sun:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+h1,h2,.big{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input,summary{font:inherit;color:inherit}
+button{border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+.go{background:var(--sun);color:#2a1c00;font-weight:700;border-radius:14px;padding:12px 18px;width:100%;font-size:18px;box-shadow:0 4px 0 #b98600}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #b98600}
+.alt{background:var(--lift);border-radius:12px;padding:10px 14px;font-weight:500}
+#app{height:100%;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:560px;margin:0 auto;padding:14px 16px 24px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#stage{position:relative;flex:none;height:42%;max-height:380px;min-height:200px;overflow:hidden;background:#ffb845;transition:height .2s}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;inset:8px 8px auto;display:flex;align-items:center;gap:8px;z-index:1}
+#hud button{width:44px;border-radius:12px;background:#04262bdd;padding:0;font-weight:700}
+#city{flex:1;text-align:center;background:#04262bdd;border-radius:12px;padding:5px 8px;line-height:1.2;font-size:14px}
+#city b{display:block;font-size:16px}
+#pct{position:absolute;right:12px;bottom:10px;color:#fff;font-size:34px;text-shadow:0 3px 0 #04262b,0 0 12px #04262b}
+#clock{height:8px;background:var(--deep);flex:none}
+#clock i{display:block;height:100%;width:100%;background:var(--sun);transform-origin:left}
+#clock.low i{background:var(--hot)}
+#panel{flex:1;overflow-y:auto;overscroll-behavior:contain}
+/* While the phone keyboard is open the scene shrinks so question + box stay visible */
+.typing #stage{height:150px;min-height:150px}
+.typing #city{flex:none;margin-left:auto}
+</style>
+<div id="stage">
+  <canvas id="cv" aria-label="A giant monster facing a city"></canvas>
+  <div id="hud">
+    <button id="quit" aria-label="Quit to menu" hidden>✕</button>
+    <div id="city"><b>Codezilla</b><span>Seven cities are in the way</span></div>
+    <button id="snd" aria-label="Sound" aria-pressed="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="sndon" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/><path id="sndoff" d="M17 9l5 6M22 9l-5 6"/></svg>
+    </button>
+  </div>
+  <div id="pct" class="big" hidden>0%</div>
+</div>
+<div id="clock" hidden><i></i></div>
+
+<main id="panel">
+
+<style>
+#home h1{font-size:clamp(36px,11vw,52px);color:var(--sun);text-align:center}
+#home .how{margin:8px 0 14px;padding:0;list-style:none;counter-reset:n}
+#home .how li{counter-increment:n;padding:4px 0 4px 32px;position:relative}
+#home .how li::before{content:counter(n);position:absolute;left:0;top:5px;width:22px;height:22px;border-radius:50%;background:var(--hot);color:#2b0208;font-weight:700;font-size:14px;display:grid;place-items:center}
+h2.sm{font:700 16px/1.3 Rubik,sans-serif;margin:18px 0 8px}
+.packs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.packs button{text-align:left;line-height:1.25}
+.packs small{display:block;color:var(--soft);font-size:13px;font-weight:400}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--deep);border-radius:12px;padding:4px}
+.seg button{background:none;border-radius:9px;padding:6px 4px}
+.seg button[aria-pressed=true]{background:var(--soft);color:#04262b;font-weight:700}
+</style>
+<section id="home" class="wrap">
+  <h1>Codezilla</h1>
+  <ol class="how"><li>A coding question appears. Type one answer.</li><li>If it's in the answer bank, Codezilla attacks.</li><li>The rarer your answer, the more city falls.</li></ol>
+  <button class="go" id="daily">Play today's run</button>
+  <h2 class="sm">Or pick a pack</h2>
+  <div class="packs" id="packs"></div>
+  <h2 class="sm">Time per question</h2>
+  <div class="seg" id="times"></div>
+</section>
+
+<style>
+#q{font-size:clamp(19px,5.2vw,25px);font-weight:700;line-height:1.2;margin:0 0 12px;text-wrap:balance}
+#f{display:flex;gap:8px}
+#ans{flex:1;height:54px;border-radius:14px;border:3px solid var(--soft);background:#fff;color:#04262b;padding:0 14px;font:500 18px ui-monospace,Menlo,Consolas,monospace}
+#ans::placeholder{color:#5a7478}
+#f .go{width:auto;font-size:17px}
+#msg{min-height:24px;margin:8px 0;color:var(--sun)}
+#msg.bad{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+</style>
+<section id="play" class="wrap" hidden>
+  <p id="q"></p>
+  <form id="f" autocomplete="off">
+    <input id="ans" aria-label="Your answer" placeholder="Type one answer" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="60">
+    <button class="go" type="submit">Attack</button>
+  </form>
+  <p id="msg" role="status" aria-live="polite"></p>
+  <button class="alt" id="skip">Skip this city</button>
+</section>
+
+<style>
+#res .tier{font-size:clamp(24px,8vw,34px);color:var(--sun)}
+#res p{margin:6px 0 12px}
+#res code{font-weight:700;font-size:18px}
+#res .go{margin:4px 0 14px}
+details{background:var(--deep);border-radius:12px;padding:0 14px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:500;cursor:pointer}
+summary::before{content:"+";font-weight:700;width:22px;color:var(--sun)}
+details[open] summary::before{content:"–"}
+.bank{padding-bottom:12px}
+.bank h3{font-size:15px;margin:8px 0 2px;color:var(--sun)}
+.bank p{margin:0!important;font-size:15px;color:var(--soft);overflow-wrap:anywhere}
+</style>
+<section id="res" class="wrap" hidden>
+  <div class="tier big" id="rt"></div>
+  <p id="rd"></p>
+  <button class="go" id="next">Next city</button>
+  <details id="bd"><summary>See the full answer bank</summary><div class="bank" id="bank"></div></details>
+</section>
+
+<style>
+#end .big{font-size:clamp(44px,16vw,68px);color:var(--sun)}
+#rows{margin:12px 0 16px;display:grid;gap:8px}
+#rows div{position:relative;background:var(--deep);border-radius:8px;overflow:hidden;padding:7px 10px;display:flex;justify-content:space-between;gap:10px;font-size:15px}
+#rows i{position:absolute;inset:0 auto 0 0;background:#b32b43}
+#rows span,#rows b{position:relative}
+#end .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+</style>
+<section id="end" class="wrap" hidden>
+  <div class="big" id="tot"></div>
+  <p id="line" style="margin:4px 0"></p>
+  <div id="rows"></div>
+  <button class="go" id="again">Play again</button>
+  <div class="two"><button class="alt" id="copy">Copy result</button><button class="alt" id="menu">Menu</button></div>
+</section>
+</main>
+</div>
+
+<script>
+{
+/* ============================================================
+   1. QUESTIONS
+   To add one: copy a block. t has five strings, most common
+   answers first, rarest last. Commas separate answers, and |
+   separates other accepted spellings of the same answer.
+   p = pack, cut = ending/beginning people may leave out,
+   no = friendly message for a near miss.
+   ============================================================ */
+const PACKS={java:['Java','Keywords, Strings, collections'],python:['Python','Built-ins, modules, errors'],web:['Web','HTML, CSS, JavaScript'],sys:['Linux and systems','Commands, networks, SQL'],gen:['General coding','Languages, algorithms, tools'],all:['Mixed','A bit of everything']};
+const Q=[
+{p:'gen',q:'Name a programming language',t:['Python,Java,JavaScript|js,C,C++|cpp,C#|csharp,PHP','Ruby,Swift,Kotlin,Go|golang,Rust,TypeScript|ts,SQL,R','Perl,Scala,Dart,Lua,MATLAB,Haskell,Bash|shell,Visual Basic|vb|vb.net|vba,Assembly|asm|assembler,Scratch,Objective-C|objc,Pascal,Fortran,COBOL,BASIC,PowerShell','Elixir,Erlang,Clojure,F#|fsharp,Lisp|commonlisp,Julia,Groovy,Prolog,Ada,OCaml,Delphi,Scheme,Zig,Smalltalk,Solidity,GDScript,Apex,ABAP,Racket,Nim,AWK,CoffeeScript,ActionScript','APL,Forth,Brainf***|brainfuck|bf,Malbolge,Crystal,Haxe,Idris,Agda,Rocq|coq,Eiffel,Simula,ALGOL,SNOBOL,D,J,K,Vala,Pony,Gleam,Odin,Elm,PureScript,ReasonML|reason,Raku,Tcl,REXX,Logo,Befunge,INTERCAL,LOLCODE,Whitespace,Piet,PostScript,VHDL,Verilog,Mojo,Roc,V|vlang,Hack,Ballerina,Chapel,Modula-2|modula,Oberon,Self,Io,Factor,Standard ML|sml|ml,Mercury,Curry,Lean,Unison,Red,Rebol,Wren,Squirrel,Janet,Fennel,Hy,Carbon,Vale,Occam,PL/I,B,BCPL,Icon,FoxPro,LiveScript,RPG,Miranda,Cython,Q#|qsharp'],no:{html:"HTML is a markup language, not a programming language.",css:"CSS is a style sheet language. Try another."}},
+{p:'gen',q:'Name a language that first appeared before 1990',t:['C','C++|cpp,COBOL,BASIC,Pascal,Fortran','SQL,Perl,Lisp,Assembly|asm,Ada,MATLAB,Objective-C|objc','Prolog,Smalltalk,Scheme,Erlang,Bash|shell,Common Lisp,AWK,Logo,APL,Forth,ALGOL,Tcl','ML|sml|standardml,Simula,BCPL,B,SNOBOL,PL/I,RPG,Occam,Modula-2|modula,REXX,PostScript,Eiffel,Icon,Miranda,Self,Oberon,ABAP,VHDL,Verilog,CLU,Plankalkül,HyperTalk,JOVIAL,MUMPS,INTERCAL,LabVIEW,sed,Concurrent C,QuickBASIC,GW-BASIC,Turbo Pascal,Autocode,FLOW-MATIC'],no:{python:'So close! Python arrived in 1991.',java:'Java arrived in 1995.',javascript:'JavaScript arrived in 1995.',haskell:'Just missed! Haskell arrived in 1990.'}},
+{p:'gen',q:'Name a data structure',t:['Array,List|arraylist|dynamicarray','Stack,Queue,Linked list|singlylinkedlist,Hash map|map|dictionary|dict|hashtable,Set|hashset,Tree','Graph,Binary tree,Binary search tree|bst,Heap|binaryheap|minheap|maxheap,Tuple,Priority queue,Matrix|2darray,Struct|record,Doubly linked list|doublelinkedlist,Vector','Deque|doubleendedqueue,Trie|prefixtree,AVL tree|avl,Red-black tree,B-tree,Circular linked list,Ring buffer|circularbuffer|circularqueue,Adjacency list,Adjacency matrix,Multiset|bag','B+ tree,Skip list,Bloom filter,Segment tree,Fenwick tree|binaryindexedtree,Splay tree,Treap,Disjoint set|unionfind,Suffix tree,Suffix array,Fibonacci heap,Quadtree,Octree,Rope,K-d tree,Radix tree|patriciatree,Merkle tree,Gap buffer,Sparse table,R-tree,Binomial heap,Pairing heap,Cartesian tree,Scapegoat tree,Van Emde Boas tree,2-3 tree,2-3-4 tree,Count-min sketch,HyperLogLog,Interval tree,Cuckoo hash table,DAG|directedacyclicgraph,Multimap,Bitset|bitarray|bitmap,Hypergraph,Leftist heap']},
+{p:'gen',q:'Name a sorting algorithm',cut:'sort',t:['Bubble sort','Quick sort,Merge sort','Insertion sort,Selection sort','Heap sort,Radix sort,Bucket sort,Counting sort,Shell sort,Timsort','Bogosort,Cocktail sort|cocktailshakersort,Gnome sort,Comb sort,Introsort,Pancake sort,Tree sort,Cycle sort,Strand sort,Stooge sort,Sleep sort,Pigeonhole sort,Bitonic sort,Odd-even sort|bricksort,Smoothsort,Library sort,Patience sort,Block sort|wikisort,Pdqsort,Slowsort,Stalin sort,Flashsort,Tournament sort,Powersort,Spreadsort,Bead sort|gravitysort,Bozosort,Topological sort']},
+{p:'gen',q:'Name a software design pattern',cut:'pattern',t:['Singleton','Factory|factorymethod,Observer,MVC|modelviewcontroller','Strategy,Decorator,Adapter,Builder','Facade,Proxy,Command,Iterator,State,Template method|template,Prototype,Composite,Abstract factory,Dependency injection,Repository,MVVM|modelviewviewmodel','Flyweight,Visitor,Memento,Mediator,Bridge,Chain of responsibility,Interpreter,Null object,Object pool,Lazy initialization|lazyinitialisation|lazyloading,DAO|dataaccessobject,DTO|datatransferobject,Active record,Unit of work,Specification,Monostate|borg,Multiton,Saga,CQRS,Circuit breaker,Service locator,Event sourcing,MVP|modelviewpresenter,Double-checked locking,RAII,Pub/sub|publishsubscribe,Front controller,Data mapper,Reactor,Producer consumer,Thread pool,Marker interface,Sidecar,Strangler fig,Dependency inversion']},
+{p:'gen',q:'Name an IDE or code editor',t:['VS Code|visualstudiocode|code','IntelliJ IDEA|intellij|idea,Visual Studio,Notepad++,PyCharm,Eclipse','Sublime Text|sublime,Vim,Android Studio,Xcode,Atom,NetBeans,WebStorm,Cursor','Emacs,nano,Neovim|nvim,IDLE,Jupyter|jupyternotebook|jupyterlab,Spyder,Rider,CLion,Brackets,PhpStorm,BlueJ,Notepad,Code::Blocks,RStudio,Dreamweaver,vi,Replit,Zed,Windsurf','Helix,Geany,Kate,Lapce,BBEdit,TextMate,Thonny,DataGrip,GoLand,RubyMine,RustRover,DataSpell,Fleet,Nova,Light Table,Komodo|komodoide|komodoedit,UltraEdit,Micro,ed,Kakoune,gedit,Lazarus,Dev-C++,CodeLite,Greenfoot,DrJava,jGRASP,JDeveloper,Wing|wingide,Qt Creator,KDevelop,MonoDevelop,Arduino IDE|arduino,Processing,Turbo C|turboc++,Pluma,Acme,Coda,VSCodium,Theia,CodeSandbox,StackBlitz,Lite XL,Mousepad,Mu,Aqua,Antigravity,Kiro']},
+{p:'gen',q:'Name a file extension for source code',t:['.py,.java,.js,.html','.c,.cpp,.css,.cs,.php','.ts,.rb,.go,.sh,.sql,.h,.swift,.kt,.rs,.jsx,.tsx','.r,.pl,.lua,.dart,.scala,.bat,.ps1,.hpp,.vb,.m,.asm,.htm,.vbs,.scss,.sass,.vue,.ipynb,.cmd,.bash','.hs,.ex,.exs,.erl,.clj,.fs,.ml,.jl,.f90,.cob,.cbl,.pas,.zig,.nim,.ada,.adb,.lisp,.lsp,.scm,.rkt,.groovy,.cc,.cxx,.hxx,.hh,.mm,.s,.svelte,.astro,.sol,.wat,.v,.sv,.vhd,.vhdl,.tcl,.awk,.elm,.cr,.d,.less,.gd,.coffee,.hx,.kts,.pyw,.pyx,.pyi,.mjs,.cjs,.mts,.jsp,.aspx,.asp,.cshtml,.razor,.erb,.ejs,.bas,.for,.f,.glsl,.hlsl,.frag,.vert,.cu,.ino,.pde,.pro,.st,.apl,.bf,.as,.zsh,.fish,.csx,.fsx,.gleam,.mojo,.odin'],no:{json:'JSON holds data, not source code.',txt:'That is plain text, not source code.',exe:'That is a compiled program, not source code.',class:'That is compiled bytecode. What did it come from?'}},
+{p:'gen',q:'Name an object-oriented programming term',t:['Class,Object,Inheritance','Encapsulation,Polymorphism,Abstraction,Method|function','Constructor,Interface,Attribute|field|property|instancevariable|member,Abstract class,Overriding|methodoverriding|override,Overloading|methodoverloading|overload,Instance,Subclass|childclass|derivedclass|child,Superclass|parentclass|baseclass|parent','Composition,Aggregation,Getter|accessor,Setter|mutator,Association,Static|staticmethod|classmethod,this|self,super,Access modifier|accessspecifier|visibility,Public,Private,Protected,Instantiation,Extends,Implements,Abstract method,Final','Coupling,Cohesion,Dynamic dispatch|dynamicbinding|latebinding,Static binding|earlybinding,Destructor,Finalizer,Mixin,Trait,Multiple inheritance,Diamond problem,Dependency injection,Liskov substitution|liskovsubstitutionprinciple,SOLID,Single responsibility|singleresponsibilityprinciple,Open-closed|openclosedprinciple,Metaclass,Friend|friendclass,Virtual method|virtualfunction,Covariance,Contravariance,Delegation,Message passing,Upcasting,Downcasting,Inner class|nestedclass,Anonymous class,Duck typing,Singleton,Sealed class,Generics,Copy constructor,Operator overloading,Law of Demeter,Reflection,Information hiding|datahiding,Realization|realisation,Prototype,Immutability,Dependency inversion,Interface segregation']},
+{p:'gen',q:'Name a famous person in computing',last:1,t:['Alan Turing,Bill Gates','Steve Jobs,Mark Zuckerberg,Ada Lovelace,Linus Torvalds','Tim Berners-Lee|bernerslee,Grace Hopper,Charles Babbage,Steve Wozniak|woz,Dennis Ritchie,Jeff Bezos,Sam Altman','Guido van Rossum|vanrossum,James Gosling,Bjarne Stroustrup,Ken Thompson,Brendan Eich,Donald Knuth,Margaret Hamilton,John von Neumann|vonneumann,Edsger Dijkstra,Larry Page,Sergey Brin,Paul Allen,Larry Ellison,Richard Stallman,Vint Cerf,Katherine Johnson,Claude Shannon,George Boole,Satya Nadella,Sundar Pichai,Geoffrey Hinton,Demis Hassabis,Jensen Huang','Tony Hoare,Barbara Liskov,Brian Kernighan,Rob Pike,Rasmus Lerdorf,Yukihiro Matsumoto|matz,Larry Wall,Anders Hejlsberg,Niklaus Wirth,John McCarthy,Alan Kay,Bob Kahn,Douglas Engelbart,Ivan Sutherland,Leslie Lamport,John Backus,Frances Allen,Radia Perlman,Hedy Lamarr,Stephanie Shirley|steveshirley,Konrad Zuse,Tommy Flowers,John Carmack,Marvin Minsky,Edgar Codd|efcodd|tedcodd,Yann LeCun,Yoshua Bengio,Fei-Fei Li,Whitfield Diffie,Martin Hellman,Ron Rivest,Adi Shamir,Martin Fowler,Kent Beck,Robert Martin|unclebob,Joshua Bloch,Chris Lattner,Graydon Hoare,Ryan Dahl,Evan You,Andrew Tanenbaum,Bill Joy,Jean Bartik,Karen Sparck Jones|sparckjones,Maurice Wilkes,Gordon Moore,Aaron Swartz,John Resig,Markus Persson|notch,Joan Clarke,Adele Goldberg,Rich Hickey,Alonzo Church,Haskell Curry,Fred Brooks,Bram Moolenaar,Peter Norvig,Clive Sinclair,Sophie Wilson,Steve Furber,Lynn Conway,Tim Paterson,Gary Kildall']},
+{p:'gen',q:'Name a Big O time complexity',ph:'e.g. type it as O(...)',t:['O(n)|n|linear,O(1)|1|constant','O(n²)|n2|onsquared|quadratic,O(log n)|logn|logarithmic|olog2n','O(n log n)|nlogn|linearithmic|loglinear','O(2ⁿ)|2n|exponential,O(n³)|n3|oncubed|cubic','O(n!)|n!|factorial,O(sqrt n)|sqrtn|rootn|osqrtn,O(log log n)|loglogn,O(n^n)|nn,O(n + m)|n+m|om+n|ov+e|v+e,O(n*m)|onm|omn|om*n|n*m,O(n² log n)|n2logn,O(n^k)|polynomial|onc,O(log² n)|polylogarithmic,O(n⁴)|n4|quartic,O(3ⁿ)|3n,O(n * 2ⁿ)|on2n,O(k^n)']},
+{p:'gen',q:'Name a keyword in the C language',t:['int,if,else,for,while,return,char','void,float,double,break,struct,switch,case','do,long,short,static,const,continue,default,enum,typedef','sizeof,unsigned,signed,union,goto,extern','volatile,register,auto,inline,restrict,bool,true,false,nullptr,constexpr,typeof,typeof_unqual,alignas,alignof,static_assert,thread_local,_Atomic,_Complex,_Imaginary,_Noreturn,_Generic,_BitInt'],no:{printf:'printf is a library function, not a keyword.',main:'main is a function name, not a keyword.',include:'#include is a preprocessor directive.',string:'C has no string keyword.'}},
+
+{p:'java',q:'Name a Java keyword',t:['public,class,static,void,int','if,else,for,while,return,new,private,final','boolean,double,char,this,import,try,catch,switch,case,break,extends,protected,package','abstract,interface,implements,super,long,float,byte,short,do,default,continue,finally,throw,throws,enum,instanceof,var,record','synchronized,volatile,transient,native,strictfp,assert,goto,const,sealed,permits,yield,non-sealed,module,requires,exports,opens,uses,provides,with,to,when,transitive,open'],no:{string:'String is a class, not a keyword.',true:'true is a literal, not a keyword.',false:'false is a literal, not a keyword.',null:'null is a literal, not a keyword.',main:'main is a method name, not a keyword.',system:'System is a class, not a keyword.'}},
+{p:'java',q:'Name one of Java\'s primitive types',t:['int','boolean,double','char,float','long,byte','short'],no:{string:'String is a class, so it is not primitive.',integer:'Integer is the wrapper class. What does it wrap?',character:'Character is the wrapper class. What does it wrap?',array:'Arrays are objects in Java.',void:'void means "returns nothing". It is not a primitive value type.'}},
+{p:'java',q:'Name a method you can call on a Java String',pre:'string',t:['length,charAt','equals,substring,toUpperCase,toLowerCase','split,contains,indexOf,replace,trim,isEmpty,equalsIgnoreCase,concat,compareTo','startsWith,endsWith,toCharArray,lastIndexOf,replaceAll,format,join,valueOf,matches,hashCode,isBlank,strip,repeat,replaceFirst,compareToIgnoreCase,toString','intern,codePointAt,chars,codePoints,lines,regionMatches,getBytes,contentEquals,stripLeading,stripTrailing,stripIndent,translateEscapes,formatted,indent,transform,subSequence,copyValueOf,getChars,codePointBefore,codePointCount,offsetByCodePoints,describeConstable,resolveConstantDesc,splitWithDelimiters,getClass'],no:{reverse:'reverse() is on StringBuilder, not String.',append:'append() is on StringBuilder, not String.',size:'size() is for collections. Strings use something else.'}},
+{p:'java',q:'Name a Java exception or error',cut:'exception',t:['NullPointerException|npe','ArrayIndexOutOfBoundsException,IOException,Exception','ArithmeticException,NumberFormatException,IllegalArgumentException,InputMismatchException,FileNotFoundException,IndexOutOfBoundsException,RuntimeException,StackOverflowError|stackoverflow','ClassCastException,ClassNotFoundException,StringIndexOutOfBoundsException,IllegalStateException,ConcurrentModificationException,UnsupportedOperationException,OutOfMemoryError|outofmemory,NoSuchElementException,InterruptedException,SQLException,Error,Throwable','NegativeArraySizeException,ArrayStoreException,CloneNotSupportedException,NoSuchMethodException,NoSuchFieldException,EmptyStackException,DateTimeException,DateTimeParseException,TimeoutException,ExecutionException,EOFException,AssertionError,NoClassDefFoundError,LinkageError,VerifyError,ExceptionInInitializerError,UncheckedIOException,URISyntaxException,MalformedURLException,UnknownHostException,SocketException,SocketTimeoutException,NotSerializableException,InvalidClassException,CancellationException,CompletionException,BrokenBarrierException,InstantiationException,IllegalAccessException,IllegalMonitorStateException,IllegalThreadStateException,MissingResourceException,PatternSyntaxException,SecurityException,AbstractMethodError,UnsupportedClassVersionError,UnsatisfiedLinkError,VirtualMachineError,InternalError,ThreadDeath,ConnectException,BindException,UnsupportedEncodingException,MatchException,InvocationTargetException,NoSuchFileException,FileAlreadyExistsException,AccessDeniedException,DirectoryNotEmptyException,ParseException,NoSuchAlgorithmException,GeneralSecurityException,ReflectiveOperationException,BufferOverflowException,BufferUnderflowException,RejectedExecutionException']},
+{p:'java',q:'Name a Java collections class or interface',t:['ArrayList,List','HashMap,Map,Set,HashSet,LinkedList','Queue,Stack,TreeMap,TreeSet,Collection,Iterator,PriorityQueue,Vector','Deque,ArrayDeque,LinkedHashMap,LinkedHashSet,Hashtable,Collections,SortedMap,SortedSet,Iterable','NavigableMap,NavigableSet,EnumMap,EnumSet,WeakHashMap,IdentityHashMap,ConcurrentHashMap,CopyOnWriteArrayList,CopyOnWriteArraySet,ConcurrentSkipListMap,ConcurrentSkipListSet,ConcurrentLinkedQueue,ConcurrentLinkedDeque,BlockingQueue,BlockingDeque,ArrayBlockingQueue,LinkedBlockingQueue,LinkedBlockingDeque,PriorityBlockingQueue,DelayQueue,SynchronousQueue,LinkedTransferQueue,TransferQueue,AbstractList,AbstractMap,AbstractSet,AbstractCollection,AbstractQueue,AbstractSequentialList,ListIterator,RandomAccess,SequencedCollection,SequencedMap,SequencedSet,ConcurrentMap,ConcurrentNavigableMap,Properties,BitSet,Spliterator,Dictionary,Enumeration'],no:{array:'A plain array is not part of the collections framework.',arrays:'Arrays is a helper class for plain arrays.'}},
+{p:'java',q:'Name a method in Java\'s Math class',pre:'math',t:['random,sqrt,pow','abs,max,min,round','floor,ceil','sin,cos,tan,log,exp,cbrt,hypot,log10','signum,floorMod,floorDiv,atan,atan2,asin,acos,sinh,cosh,tanh,rint,toRadians,toDegrees,addExact,subtractExact,multiplyExact,divideExact,negateExact,incrementExact,decrementExact,toIntExact,absExact,ulp,fma,clamp,nextUp,nextDown,nextAfter,scalb,copySign,getExponent,expm1,log1p,IEEEremainder,ceilDiv,ceilMod,ceilDivExact,floorDivExact,multiplyHigh,multiplyFull,unsignedMultiplyHigh'],no:{pi:'Math.PI is a constant, not a method.',e:'Math.E is a constant, not a method.',sum:'There is no Math.sum. That one is on Integer.'}},
+{p:'java',q:'Type a Java operator, like the symbol for "add"',op:1,ph:'Type the symbol',t:['+ - * / =','== && || ++ ! > <','% != -- += -= <= >=','*= /= %= ?: instanceof & | ^','~ << >> >>> &= |= ^= <<= >>= >>>= ->'],also:{'?':'?:','ternary':'?:','x?y:z':'?:'},no:{'===':'That one is JavaScript, not Java.','**':'Java has no ** operator. Use Math.pow().','::':'That is a method reference, which Java classes as a separator.'}},
+
+{p:'python',q:'Name a Python keyword',t:['if,else,for,def,while','import,return,in,True,False,class,elif,and,or,not','None,try,except,break,from,as,continue,pass,is,lambda,with','finally,global,raise,del,yield,assert','nonlocal,async,await,match,case,type'],no:{print:'print is a function in Python 3, not a keyword.',function:'Python uses a shorter word for that.',switch:'Python has no switch. It has something similar though.',int:'int is a type, not a keyword.',self:'self is only a naming habit, not a keyword.',input:'input is a function, not a keyword.',null:'Python has a different word for that.'}},
+{p:'python',q:'Name a Python built-in function',t:['print,input,len','int,str,range,float,list,type','sum,max,min,open,sorted,dict,abs,round,set,bool,tuple','enumerate,zip,map,filter,reversed,any,all,help,id,chr,ord,eval,pow,dir,isinstance,format,super,next,iter','divmod,vars,locals,globals,getattr,setattr,hasattr,delattr,callable,frozenset,bytes,bytearray,memoryview,complex,bin,oct,hex,hash,exec,compile,repr,ascii,slice,object,property,staticmethod,classmethod,issubclass,aiter,anext,breakpoint'],no:{append:'append is a list method, not a built-in function.',sqrt:'sqrt lives in the math module.',randint:'randint lives in the random module.',reduce:'reduce moved into functools.'}},
+{p:'python',q:'Name a Python list method',pre:'list',t:['append','remove,pop,sort','insert,reverse','extend,index,count','clear,copy'],no:{len:'len() is a built-in function, not a list method.',add:'add() is for sets.',sorted:'sorted() is a built-in. The list method is shorter.',push:'That is JavaScript. Python calls it something else.',delete:'Python lists use a different name for that.'}},
+{p:'python',q:'Name a Python dictionary method',pre:'dict',t:['keys,values,items','get','pop,update','clear,copy','popitem,setdefault,fromkeys'],no:{append:'append is for lists.',add:'add is for sets.',len:'len() is a built-in function.'}},
+{p:'python',q:'Name a Python string method',pre:'str',t:['upper,lower','split,strip,replace','join,find,format,title,count,capitalize','startswith,endswith,isdigit,isalpha,index,isupper,islower,lstrip,rstrip,isalnum,swapcase','zfill,center,ljust,rjust,partition,rpartition,rfind,rindex,rsplit,splitlines,casefold,encode,expandtabs,maketrans,translate,isspace,istitle,isnumeric,isdecimal,isidentifier,isprintable,isascii,removeprefix,removesuffix,format_map'],no:{len:'len() is a built-in function, not a string method.',reverse:'Strings have no reverse(). People use [::-1].',capitalise:'Python uses the American spelling, with a z.',contains:'Python uses the "in" keyword for that.'}},
+{p:'python',q:'Name a module in Python\'s standard library',t:['random,math','os,time,datetime,sys','json,re,csv,tkinter,collections','itertools,functools,sqlite3,threading,subprocess,pathlib,unittest,logging,string,statistics,turtle,copy,socket,pickle,calendar,urllib,argparse,asyncio,typing,decimal','dataclasses,enum,heapq,bisect,contextlib,abc,secrets,hashlib,struct,shutil,glob,tempfile,uuid,zipfile,tarfile,gzip,bz2,lzma,zlib,multiprocessing,queue,select,signal,traceback,inspect,dis,ast,gc,weakref,types,operator,fractions,cmath,array,timeit,cProfile,profile,pstats,pdb,doctest,textwrap,difflib,pprint,html,xml,http,smtplib,email,ftplib,imaplib,poplib,ssl,configparser,tomllib,getpass,curses,readline,platform,ctypes,importlib,pkgutil,base64,binascii,hmac,io,locale,gettext,colorsys,wave,webbrowser,wsgiref,ipaddress,fileinput,fnmatch,linecache,sched,selectors,shelve,dbm,codecs,unicodedata,keyword,token,tokenize,symtable,code,codeop,cmd,this,antigravity,zoneinfo,graphlib,concurrent,venv,ensurepip,sysconfig,atexit,warnings,stat,errno,builtins,mimetypes,netrc,plistlib,xmlrpc,socketserver,runpy,trace,tracemalloc,faulthandler,numbers,reprlib,optparse,getopt,mmap,resource,pwd,grp,pty,tty,termios,fcntl,syslog,winreg,winsound,msvcrt,zipimport,zipapp,compileall,copyreg,stringprep,rlcompleter,contextvars,modulefinder,pyclbr,pydoc,site,marshal'],no:{numpy:'NumPy is installed separately.',pandas:'pandas is installed separately.',requests:'requests is installed separately.',pygame:'pygame is installed separately.',matplotlib:'matplotlib is installed separately.',flask:'Flask is installed separately.'}},
+{p:'python',q:'Name a Python exception',cut:'error',t:['ValueError,SyntaxError','TypeError,NameError,IndexError,ZeroDivisionError','KeyError,FileNotFoundError,AttributeError,IndentationError,ImportError,ModuleNotFoundError','Exception,RuntimeError,KeyboardInterrupt,OverflowError,AssertionError,PermissionError,RecursionError,EOFError,OSError,IOError,StopIteration,MemoryError,UnboundLocalError,TabError,TimeoutError,NotImplementedError,UnicodeDecodeError','SystemExit,GeneratorExit,StopAsyncIteration,BaseException,ArithmeticError,LookupError,FloatingPointError,BufferError,ReferenceError,SystemError,UnicodeError,UnicodeEncodeError,UnicodeTranslateError,BlockingIOError,ChildProcessError,ConnectionError,BrokenPipeError,ConnectionAbortedError,ConnectionRefusedError,ConnectionResetError,FileExistsError,InterruptedError,IsADirectoryError,NotADirectoryError,ProcessLookupError,EnvironmentError,ExceptionGroup,BaseExceptionGroup,Warning,UserWarning,DeprecationWarning,PendingDeprecationWarning,FutureWarning,SyntaxWarning,RuntimeWarning,ResourceWarning,ImportWarning,BytesWarning,EncodingWarning,UnicodeWarning'],no:{nullpointerexception:'That one is Java.'}},
+
+{p:'web',q:'Name an HTML tag',t:['div,p,h1,a,img','html,body,head,span,button,ul,li,input,h2,table,form,br,title','h3,h4,h5,h6,ol,header,footer,nav,script,style,link,section,strong,label,tr,td,th,select,textarea,hr,meta,main,video','article,aside,em,b,i,u,iframe,audio,canvas,option,small,code,pre,blockquote,figure,figcaption,thead,tbody,tfoot,caption,svg,sub,sup,fieldset,legend,source,dl,dt,dd','details,summary,dialog,template,slot,abbr,address,cite,mark,kbd,samp,var,time,progress,meter,output,datalist,optgroup,picture,track,embed,object,map,area,base,bdi,bdo,col,colgroup,data,del,ins,dfn,noscript,q,ruby,rt,rp,s,wbr,hgroup,menu,search,math'],no:{href:'href is an attribute, not a tag.',src:'src is an attribute, not a tag.',image:'Close! The real tag is shorter.',class:'class is an attribute, not a tag.',marquee:'A legend, but marquee is obsolete.',center:'center is obsolete. CSS does that now.',font:'font is obsolete. CSS does that now.'}},
+{p:'web',q:'Name a CSS property',css:1,t:['color,background-color,font-size,margin,padding','width,height,border,display,background,font-family,text-align','position,font-weight,border-radius,opacity,z-index,float,flex,max-width,line-height,overflow,justify-content,align-items,gap,margin-top,margin-bottom,margin-left,margin-right,padding-top,padding-bottom,padding-left,padding-right,top,left,right,bottom,cursor','box-shadow,transition,transform,animation,background-image,max-height,min-width,min-height,text-decoration,flex-direction,flex-wrap,grid,grid-template-columns,box-sizing,letter-spacing,list-style,visibility,text-transform,font-style,text-shadow,border-color,border-width,border-style,border-top,border-bottom,border-left,border-right,background-size,background-position,background-repeat,grid-template-rows,align-self,align-content,vertical-align,white-space,object-fit,outline,filter,content,order,font',''],no:{fontcolor:'CSS just calls that "color".',bold:'bold is a value. What property is it for?',textsize:'CSS calls that something else.'}},
+{p:'web',q:'Name a JavaScript array method',pre:'array',t:['push,pop','map,filter,forEach','sort,splice,slice,shift,unshift,reduce,join,includes','find,indexOf,concat,reverse,some,every,findIndex,flat,fill','flatMap,reduceRight,lastIndexOf,at,entries,keys,values,copyWithin,findLast,findLastIndex,toSorted,toReversed,toSpliced,with,from,of,isArray,fromAsync,toString,toLocaleString'],no:{length:'length is a property, not a method.',append:'That is Python. JavaScript uses push.',contains:'JavaScript calls that one includes. Try something rarer!',split:'split is a string method.'}},
+{p:'web',q:'Name a JavaScript library or framework',cut:'js',t:['React,jQuery,Angular|angularjs','Vue,Node.js,Next.js,Bootstrap','Svelte,Express,D3,Three.js','Nuxt,Gatsby,Remix,Ember,Backbone,Lodash,Redux,Electron,Chart.js,Axios,Alpine.js,Jest,p5.js,NestJS,Astro,React Native,Moment.js,Socket.IO','Solid,Preact,Qwik,Lit,htmx,Meteor,Knockout,Mithril,Polymer,Aurelia,Stimulus,GSAP,Anime.js,Babylon.js,Phaser,PixiJS|pixi,RxJS,MobX,Zustand,Fastify,Koa,Hono,hapi,Dojo,Ext JS,MooTools,Prototype,Underscore,Handlebars,Mustache,Marko,Riot,Stencil,SvelteKit,Vitest,Mocha,Chai,Jasmine,Cypress,Playwright,Puppeteer,Webpack,Vite,Ramda,Immer,date-fns,Day.js,Zod,tRPC,TensorFlow.js,Leaflet,Highcharts,Ionic,Eleventy|11ty,Sails,AdonisJS,Feathers,TanStack Query|reactquery|tanstack,React Router,Apollo,Matter.js,Howler,Swiper,Framer Motion|motion,ECharts,Inferno,Hotwire,Turbo,Mongoose,Prisma,Passport,Quill,Paper.js,Fabric.js,Konva,Velocity'],no:{tailwind:'Tailwind is a CSS framework.',typescript:'TypeScript is a language.',django:'Django is Python.',flask:'Flask is Python.',laravel:'Laravel is PHP.'}},
+{p:'web',q:'Name a browser event you can listen for',pre:'on',t:['click','keydown,mouseover,submit,change,load,input','keyup,keypress,scroll,focus,blur,resize,mouseout,mousemove,mousedown,mouseup,dblclick|doubleclick','touchstart,touchend,touchmove,DOMContentLoaded,mouseenter,mouseleave,drag,drop,dragover,dragstart,dragend,error,contextmenu,wheel,play,pause,ended,popstate,storage,message,hashchange,beforeunload,unload','pointerdown,pointerup,pointermove,pointerover,pointerout,pointerenter,pointerleave,pointercancel,touchcancel,animationstart,animationend,animationiteration,animationcancel,transitionend,transitionstart,transitionrun,transitioncancel,copy,cut,paste,beforeinput,compositionstart,compositionupdate,compositionend,visibilitychange,online,offline,fullscreenchange,select,toggle,beforetoggle,invalid,reset,search,canplay,canplaythrough,timeupdate,volumechange,waiting,playing,seeking,seeked,loadeddata,loadedmetadata,loadstart,loadend,progress,stalled,suspend,abort,close,open,cancel,focusin,focusout,dragenter,dragleave,gotpointercapture,lostpointercapture,auxclick,pageshow,pagehide,selectionchange,selectstart,slotchange,readystatechange,deviceorientation,devicemotion,orientationchange,gamepadconnected,gamepaddisconnected,unhandledrejection,rejectionhandled,beforeprint,afterprint,scrollend,ratechange,durationchange,emptied,formdata'],no:{hover:'hover is a CSS state. JavaScript uses a different name.'}},
+{p:'web',q:'Name a JavaScript keyword',t:['let,const,var,function,if','else,for,return,while','class,new,this,switch,case,break,try,catch,import,export','async,await,throw,finally,default,typeof,continue,do,delete,static,extends','yield,void,with,debugger,instanceof,in,super,of,enum,get,set,implements,interface,package,private,protected,public,from,as,using'],no:{true:'true is a literal, not a keyword.',false:'false is a literal, not a keyword.',null:'null is a literal, not a keyword.',undefined:'undefined is a value, not a keyword.',string:'JavaScript has no string keyword.',int:'JavaScript has no int.',elif:'That is Python.'}},
+{p:'web',q:'Name a type for an HTML <input>',ph:'type="..."',pre:'type',t:['text,password','button,checkbox,email,submit,number','radio,date,file','color,range,tel,search,url,time,reset,hidden','month,week,image,datetime-local'],no:{colour:'HTML uses the American spelling.',phone:'Close! HTML uses a shorter word.',telephone:'Close! HTML uses a shorter word.',textarea:'textarea is its own tag.',select:'select is its own tag.',slider:'HTML calls that something else.'}},
+{p:'web,sys',q:'Give an HTTP status code',ph:'Three digits',t:['404','200,500,403','400,401,301,502,503,201','418|teapot,302,204,429,504,304,405,408,100,202,307,308,409','101,102,103,203,205,206,207,208,226,300,303,305,402,406,407,410,411,412,413,414,415,416,417,421,422,423,424,425,426,428,431,451,501,505,506,507,508,510,511']},
+
+{p:'sys',q:'Name a Linux command',t:['ls,cd','mkdir,rm,cat,sudo,pwd','cp,mv,touch,grep,echo,chmod,man,clear,nano,apt|aptget','find,ps,kill,top,tail,head,less,more,chown,ssh,wget,curl,tar,df,du,whoami,history,vim,vi,rmdir,sort,wc,which,locate,ping,exit,ifconfig,ip,sed,awk,diff,zip,unzip,bash,git,python3|python','ln,xargs,tee,cut,tr,uniq,paste,join,split,comm,cmp,file,stat,lsof,netstat,ss,dig,nslookup,host,traceroute,nmap,tcpdump,rsync,scp,sftp,ftp,nc|netcat,crontab,cron,at,systemctl,service,journalctl,dmesg,uname,hostname,uptime,free,vmstat,iostat,htop,nice,renice,nohup,jobs,bg,fg,disown,killall,pkill,pgrep,screen,tmux,mount,umount,fdisk,lsblk,blkid,mkfs,fsck,dd,parted,useradd,adduser,userdel,usermod,groupadd,passwd,su,chgrp,umask,groups,id,who,w,last,finger,write,wall,mesg,date,cal,bc,seq,yes,sleep,watch,time,timeout,env,export,printenv,set,unset,alias,source,type,whereis,whatis,apropos,info,help,test,expr,printf,read,basename,dirname,realpath,readlink,mktemp,truncate,shred,gzip,gunzip,zcat,bzip2,xz,md5sum,sha256sum,base64,od,xxd,hexdump,strings,strace,ltrace,gdb,gcc,make,dpkg,yum,dnf,pacman,snap,rpm,zypper,flatpak,iptables,ufw,route,arp,lspci,lsusb,lscpu,lsmod,modprobe,insmod,rmmod,shutdown,reboot,halt,poweroff,init,logout,tac,rev,nl,fold,fmt,column,shuf,factor,egrep,fgrep,zgrep,updatedb,visudo,chroot,getent,chsh,tree,cowsay,sl,fortune,emacs,trap,wait,exec,eval,pushd,popd,mkfifo,install,sync,tty,stty,reset,look,sha1sum,lshw,ethtool,nmcli,docker,zsh,perl,ed'],no:{dir:'dir is mostly Windows. Linux uses something else.',cls:'cls is Windows.',ipconfig:'ipconfig is Windows. Linux has a similar one.',copy:'copy is Windows. Linux shortens it.',del:'del is Windows.'}},
+{p:'sys',q:'Name a folder found directly under / on Linux',t:['home','bin,etc,usr,root','var,tmp,dev','opt,lib,boot,mnt,proc,media,sbin','srv,sys,run,lib64,lost+found,snap,lib32,selinux,cdrom'],no:{desktop:'Desktop is inside your home folder.',documents:'Documents is inside your home folder.',downloads:'Downloads is inside your home folder.',windows:'Wrong operating system!',log:'Close. log is inside /var.'}},
+{p:'sys',q:'Name a Linux distribution',cut:'linux',t:['Ubuntu','Debian,Kali,Fedora,Mint|linuxmint','Arch,Red Hat|redhatenterprise|rhel,CentOS,Raspberry Pi OS|raspbian,Pop!_OS|popos','Manjaro,openSUSE|suse,Gentoo,Alpine,elementary OS|elementary,Zorin OS|zorin,SteamOS,Rocky,AlmaLinux|alma,ChromeOS,Android,Lubuntu,Kubuntu,Xubuntu,Parrot|parrotos,Tails','NixOS,Void,Slackware,EndeavourOS,Solus,MX Linux,Puppy,Bazzite,Qubes OS|qubes,Garuda,Deepin,antiX,Tiny Core,Mageia,Mandriva|mandrake,Clear Linux,CachyOS,Artix,Devuan,Knoppix,Bodhi,Peppermint,Linux From Scratch|lfs,Oracle Linux,Amazon Linux,OpenWrt,Guix,Nobara,Silverblue,Damn Small Linux|dsl,KDE neon|neon,Edubuntu,Asahi,Vanilla OS|vanilla,Hannah Montana Linux,Ubuntu Studio,Ubuntu MATE,Yellow Dog,Scientific Linux,Chimera,Omarchy,Ubuntu Budgie,Crunchbang,BlackArch,Trisquel,PureOS'],no:{windows:'Wrong operating system!',macos:'macOS is not Linux.',freebsd:'FreeBSD is Unix-like, but not Linux.'}},
+{p:'sys',q:'Name a network protocol',cut:'protocol',t:['HTTP,HTTPS','TCP|tcp/ip,IP,UDP,FTP','SSH,DNS,SMTP,DHCP','ICMP,ARP,IMAP,POP3|pop,SNMP,Telnet,TLS,SSL,SFTP,NTP,BGP,OSPF,RIP,WebSocket|websockets,Ethernet,Wi-Fi|80211,Bluetooth,IPv4,IPv6','QUIC,MQTT,LDAP,EIGRP,STP|spanningtree,RSTP,VTP,LACP,IGMP,SIP,RTP,RTCP,RDP,SMB|cifs,NFS,TFTP,Kerberos,IPsec,GRE,L2TP,PPTP,PPP,HDLC,CDP,LLDP,VRRP,HSRP,GLBP,PAgP,IS-IS,CoAP,AMQP,XMPP,IRC,NNTP,SCTP,MPLS,WireGuard,OpenVPN,RADIUS,TACACS+|tacacs,Syslog,NetBIOS,DTLS,RTSP,RTMP,WebRTC,BitTorrent,Gopher,Finger,WHOIS,RARP,NDP,HTTP/2,HTTP/3,gRPC,DCCP,Modbus,Zigbee,Z-Wave,Matter,Thread,LoRaWAN,FTPS,SCP,802.1Q|dot1q,VNC,mDNS,ICMPv6,DHCPv6,BOOTP,PIM,SOCKS,VXLAN,ESP,DoH,LDAPS,iSCSI,NetFlow,VoIP,PTP']},
+{p:'sys',q:'Complete the command: git ___',pre:'git',t:['commit,push,pull','add,clone,status,init','branch,merge,checkout,log','stash,rebase,fetch,diff,reset,revert,config,remote,tag,switch,rm,restore,cherry-pick,show','bisect,reflog,blame,worktree,submodule,subtree,gc,fsck,clean,mv,describe,shortlog,grep,archive,bundle,notes,rerere,cat-file,hash-object,rev-parse,rev-list,ls-files,ls-tree,ls-remote,filter-branch,format-patch,am,apply,range-diff,sparse-checkout,maintenance,gui,instaweb,prune,update-index,update-ref,write-tree,commit-tree,read-tree,show-ref,symbolic-ref,for-each-ref,help,daemon,request-pull,send-email,merge-base,pack-objects,repack,var,count-objects,name-rev,whatchanged,difftool,mergetool,replace,verify-commit,bugreport,citool,fast-import,fast-export,cherry,credential,svn,stage,version,annotate,diff-tree,merge-tree,mktree,verify-pack,lfs,show-branch'],no:{hub:'GitHub is the website. What comes after "git "?',delete:'Git uses other words for that.',save:'Git uses another word for that.',upload:'Git calls that something else.'}},
+{p:'sys',q:'Name an SQL keyword',t:['SELECT,FROM,WHERE','INSERT|insertinto,UPDATE,DELETE,CREATE,DROP,JOIN,INTO','ORDER BY|order,GROUP BY|group,VALUES,SET,TABLE|createtable|droptable,AND,OR,NOT,PRIMARY KEY|primary|key,DISTINCT,LIKE,ALTER|altertable,FOREIGN KEY|foreign,LIMIT','HAVING,INNER JOIN|inner,LEFT JOIN|left|leftouterjoin,RIGHT JOIN|right|rightouterjoin,FULL JOIN|full|outer|outerjoin|fullouterjoin,UNION,BETWEEN,IN,AS,ON,NULL|notnull,IS,EXISTS,DEFAULT,UNIQUE,INDEX,VIEW,TRUNCATE,DESC,ASC,ALL,CASE,WHEN,THEN,ELSE,END,CONSTRAINT,REFERENCES,DATABASE,GRANT,TRIGGER,PROCEDURE,COMMIT,ROLLBACK,INT|integer,VARCHAR,CHAR,DATE,BOOLEAN,DECIMAL,CHECK,TOP,ADD,COLUMN,BY','REVOKE,SAVEPOINT,MERGE,EXCEPT|minus,INTERSECT,CROSS JOIN|cross,NATURAL JOIN|natural,WITH,RECURSIVE,OVER,PARTITION BY|partition,ROWS,RANGE,LATERAL,PIVOT,UNPIVOT,CAST,COALESCE,NULLIF,ANY,SOME,EXPLAIN,CASCADE,OFFSET,FETCH,RETURNING,WINDOW,COLLATE,BEGIN,TRANSACTION,DECLARE,CURSOR,TEMPORARY|temp,SCHEMA,USING,ROLLUP,CUBE,GROUPING SETS|grouping,TABLESAMPLE,EXECUTE|exec,ANALYZE,VACUUM,FUNCTION,SEQUENCE,QUALIFY,RESTRICT,DOMAIN,ESCAPE,ILIKE,INTERVAL,MATERIALIZED,PRECEDING,FOLLOWING,UNBOUNDED,ISOLATION,NUMERIC,TIMESTAMP,SIMILAR'],no:{count:'COUNT is a function, not a keyword.',sum:'SUM is a function, not a keyword.',avg:'AVG is a function, not a keyword.',max:'MAX is a function, not a keyword.',min:'MIN is a function, not a keyword.'}},
+{p:'sys,gen',q:'Name a database system',t:['MySQL','MongoDB|mongo,PostgreSQL|postgres,SQLite,Oracle|oracledatabase|oracledb,SQL Server|mssql|microsoftsqlserver','Firebase|firestore,MariaDB,Redis,Access|microsoftaccess|msaccess,Supabase,DynamoDB','Cassandra|apachecassandra,Neo4j,Elasticsearch,CouchDB,Snowflake,BigQuery,Db2|ibmdb2,Cosmos DB,Aurora|amazonaurora,H2,Realm,InfluxDB,Redshift,PlanetScale','CockroachDB,ClickHouse,DuckDB,HBase,Couchbase,Memcached,TimescaleDB|timescale,RethinkDB,ArangoDB,ScyllaDB,TiDB,Vitess,YugabyteDB,Firebird,FoxPro,Sybase,Teradata,Informix,Derby|apachederby,HSQLDB,Berkeley DB,LevelDB,RocksDB,etcd,Fauna,Dgraph,OrientDB,RavenDB,VoltDB,Spanner,Pinecone,Weaviate,Milvus,Qdrant,Chroma|chromadb,SurrealDB,Turso,Neon,SingleStore|memsql,Greenplum,Vertica,QuestDB,Druid,PouchDB,IndexedDB,dBase,FileMaker,Ingres,kdb+|kdb,Prometheus,Solr,OpenSearch,Aerospike,Valkey,Dragonfly,Percona,Bigtable,LanceDB,Convex,Paradox,SAP HANA|hana'],no:{sql:'SQL is the language. Name a system that uses it.',excel:'Excel is a spreadsheet. Bold choice though.'}}
+];
+
+/* ============================================================
+   2. RARITY: how much city each tier destroys
+   ============================================================ */
+const TIERS=[['Hello World',10,'Everybody says that one.'],['It compiles',25,'Solid, but common.'],['Clean refactor',45,'Not many people go there.'],['Deep magic',70,'Very few players know that.'],['Total segfault',100,'Nothing is left standing.']];
+
+/* ============================================================
+   3. ANSWER CHECKING
+   ============================================================ */
+const norm=s=>s.replace(/√/g,'sqrt').normalize('NFKD').toLowerCase().replace(/[^a-z0-9+#*!]/g,'');
+function build(q){
+  if(q.idx)return;
+  q.idx=new Map();q.tiers=[];
+  q.t.forEach((str,t)=>{
+    const list=q.op?str.split(' '):str.split(',').filter(Boolean);
+    q.tiers.push(list.map(e=>{
+      const parts=q.op?[e]:e.split('|'),name=parts[0];
+      const keys=q.op?[e]:parts.map(norm);
+      if(q.cut)keys.push(...keys.map(k=>k.endsWith(q.cut)?k.slice(0,-q.cut.length):'').filter(Boolean));
+      if(q.last)keys.push(norm(name.split(' ').pop()));
+      keys.forEach(k=>{if(!q.idx.has(k))q.idx.set(k,{name,t})});
+      return name;
+    }));
+  });
+  if(q.css){ // any other property this browser really supports counts as the rarest tier
+    for(const k in document.documentElement.style){
+      const name=k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),n=norm(name);
+      if(/^(-?webkit|-?moz|-?ms-|epub|css)/.test(name)||q.idx.has(n)||!CSS.supports(name,'inherit'))continue;
+      q.idx.set(n,{name,t:4});q.tiers[4].push(name);
+    }
+  }
+}
+function near(a,b){ // one typo apart
+  if(Math.abs(a.length-b.length)>1)return false;
+  let i=0;while(i<a.length&&a[i]===b[i])i++;
+  const A=a.slice(i),B=b.slice(i);
+  return A.slice(1)===B.slice(1)||A===B.slice(1)||A.slice(1)===B||(A[0]===B[1]&&A[1]===B[0]&&A.slice(2)===B.slice(2));
+}
+function check(q,raw){
+  build(q);
+  if(q.op){const s=raw.toLowerCase().replace(/\s/g,'').replace(/[–—]/g,'--');return q.idx.get((q.also||{})[s]||s)||{no:q.no[s]}}
+  const n=norm(raw),tries=[n];
+  if(!n)return{};
+  if(q.pre&&n.startsWith(q.pre))tries.push(n.slice(q.pre.length));
+  if(q.cut&&n.endsWith(q.cut))tries.push(n.slice(0,-q.cut.length));
+  for(const k of tries)if(k&&q.idx.has(k))return q.idx.get(k);
+  if(q.no)for(const k of tries)if(Object.hasOwn(q.no,k))return{no:q.no[k]};
+  if(n.length>=6)for(const[k,v]of q.idx)if(k.length>=6&&near(n,k))return{...v,typo:1};
+  return{};
+}
+
+/* ============================================================
+   4. THE SCENE (canvas)
+   ============================================================ */
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const CITIES=[
+ {n:'Loopdon',sky:['#ff9e5e','#ffd98a'],far:'#e8875a',b:['#7a2e3a','#93404a','#64242f'],w:'#ffdf8f'},
+ {n:'Tokenyo',sky:['#ff8fa3','#ffd6c9'],far:'#ef7f95',b:['#2d4a7c','#3b5d97','#223a63'],w:'#ffe9a8'},
+ {n:'New Stack City',sky:['#6ec6e8','#d8f1f3'],far:'#83bcd2',b:['#8a4b32','#a65f40','#6b3723'],w:'#ffe08a'},
+ {n:'Parsis',sky:['#f7b2c4','#fff0d9'],far:'#dfa3b4',b:['#5b6b8c','#7383a5','#47546f'],w:'#fff1b5'},
+ {n:'Cairoutine',sky:['#ffc04d','#fff0b8'],far:'#e8a944',b:['#a65a2a','#c07238','#84431d'],w:'#fff0b0'},
+ {n:'Sydnode',sky:['#4db4d6','#c9f0e6'],far:'#55a4b9',b:['#1f5d73','#2f748c','#174757'],w:'#ffe79a'},
+ {n:'Rio de Janerror',sky:['#ff7f6b','#ffe08f'],far:'#d9665f',b:['#2c6e63','#3b887a','#1f544b'],w:'#ffe79a'}];
+let W=400,H=260,S=1,city=0,blds=[],lm={fall:0,down:0},parts=[],shake=0,beam=0,beamTo=0,jaw=0,mood='idle',T=0,step=0;
+const rnd=s=>()=>((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,((s^s>>>14)>>>0)/4294967296));
+function setCity(i){
+  city=i;const r=rnd(i*977+5);blds=[];lm={fall:0,down:0};parts=[];
+  for(let k=0;k<10;k++){const back=k%2;blds.push({k,back,h:(back?82:46)+r()*(back?52:42),c:Math.floor(r()*3),roof:Math.floor(r()*4),lit:Array.from({length:60},()=>r()>.45),fall:0,down:0,wob:r()})}
+}
+function box(){const l=138,w=(W-l-6)/5;return{l,w}}
+function drawB(b){
+  const C=CITIES[city],{l,w}=box(),bw=w*(b.back?.86:.92),x=l+Math.floor(b.k/2)*w+(b.back?w*.3:0),g=H-26;
+  if(b.fall>=1){rubble(x,g,bw,C.b[b.c]);return}
+  cx.save();cx.beginPath();cx.rect(0,0,W,g);cx.clip();
+  cx.translate(x+bw/2,g+b.fall*b.fall*b.h*1.05);cx.rotate((b.wob-.5)*.35*b.fall);cx.translate(-bw/2,-b.h);
+  cx.fillStyle=C.b[b.c];cx.fillRect(0,0,bw,b.h+40);
+  if(b.roof==1){cx.fillRect(bw*.2,-9,bw*.6,10)}
+  if(b.roof==2){cx.fillRect(bw*.48,-18,2.5,19);cx.fillStyle='#ff5d73';cx.beginPath();cx.arc(bw*.48+1,-19,2.5,0,7);cx.fill();cx.fillStyle=C.b[b.c]}
+  if(b.roof==3){cx.beginPath();cx.moveTo(0,1);cx.lineTo(bw/2,-14);cx.lineTo(bw,1);cx.fill()}
+  cx.fillStyle='#0003';cx.fillRect(0,0,bw*.28,b.h+40);
+  const nx=Math.max(2,Math.floor(bw/11)),gx=bw/nx;let i=0;
+  for(let yy=9;yy<b.h-6;yy+=12)for(let n=0;n<nx;n++){cx.fillStyle=b.lit[i++%60]&&!b.fall?C.w:'#0004';cx.fillRect(n*gx+gx*.27,yy,gx*.46,6.5)}
+  cx.restore();
+}
+function rubble(x,g,w,c){cx.fillStyle=c;cx.beginPath();cx.moveTo(x-3,g);cx.lineTo(x+w*.12,g-9);cx.lineTo(x+w*.3,g-6);cx.lineTo(x+w*.45,g-15);cx.lineTo(x+w*.62,g-8);cx.lineTo(x+w*.8,g-11);cx.lineTo(x+w+3,g);cx.fill();cx.fillStyle='#0003';cx.fillRect(x+w*.35,g-6,w*.16,5);cx.fillRect(x+w*.7,g-5,w*.12,4)}
+function poly(p){cx.beginPath();p.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));cx.closePath();cx.fill()}
+function landmark(){ // invented toy versions, drawn round x=0 with base at y=0
+  const g=H-26,{l}=box(),x=l+(W-l)*.56;
+  if(lm.fall>=1)return;
+  cx.save();cx.beginPath();cx.rect(0,0,W,g);cx.clip();cx.translate(x,g+lm.fall*lm.fall*200);cx.rotate(lm.fall*.25);
+  cx.fillStyle=['#c98f3c','#e0453f','#5a7d92','#6d5560','#d99a3a','#fff7ea','#3a8a5f'][city];
+  const dark='#0003',lite='#fff6d8';
+  if(city==0){cx.fillRect(-13,-160,26,160);poly([[-15,-158],[0,-200],[15,-158]]);cx.fillStyle=lite;cx.beginPath();cx.arc(0,-142,10,0,7);cx.fill();cx.strokeStyle='#4a2020';cx.lineWidth=2;cx.beginPath();cx.moveTo(0,-149);cx.lineTo(0,-142);cx.lineTo(5,-139);cx.stroke();cx.fillStyle=dark;cx.fillRect(-13,-160,8,160)}
+  if(city==1){for(let i=0;i<5;i++){const y=-i*36,w=34-i*4;cx.fillStyle='#f6e2c4';cx.fillRect(-w*.6,y-30,w*1.2,31);cx.fillStyle='#e0453f';cx.beginPath();cx.moveTo(-w-6,y-26);cx.quadraticCurveTo(-w*.6,y-32,-w*.5,y-40);cx.lineTo(w*.5,y-40);cx.quadraticCurveTo(w*.6,y-32,w+6,y-26);cx.fill()}cx.fillRect(-1.5,-208,3,26)}
+  if(city==2){cx.fillRect(-24,-110,48,110);cx.fillRect(-17,-150,34,42);cx.fillRect(-10,-176,20,28);poly([[-4,-175],[0,-212],[4,-175]]);cx.fillStyle=lite;for(let y=-168;y<-8;y+=12)for(const dx of[-6,2])cx.fillRect(dx,y,4,6);cx.fillStyle=dark;cx.fillRect(-24,-110,10,110)}
+  if(city==3){cx.strokeStyle=cx.fillStyle;cx.lineWidth=6;cx.beginPath();cx.moveTo(-38,0);cx.quadraticCurveTo(-8,-70,-2,-196);cx.moveTo(38,0);cx.quadraticCurveTo(8,-70,2,-196);cx.stroke();cx.fillRect(-27,-58,54,7);cx.fillRect(-15,-108,30,6);cx.lineWidth=2;cx.beginPath();for(let i=0;i<6;i++){const y=-60-i*20,w=17-i*2.4;cx.moveTo(-w,y);cx.lineTo(w-2,y-20);cx.moveTo(w,y);cx.lineTo(2-w,y-20)}cx.stroke()}
+  if(city==4){poly([[-92,0],[-14,-150],[64,0]]);cx.fillStyle='#b87625';poly([[-14,-150],[64,0],[16,0]]);cx.fillStyle='#e8b052';poly([[26,0],[74,-86],[122,0]]);cx.fillStyle='#b87625';poly([[74,-86],[122,0],[92,0]])}
+  if(city==5){for(const[a,h,w]of[[-62,96,58],[-24,150,72],[26,112,60]]){cx.fillStyle='#fff7ea';cx.beginPath();cx.moveTo(a,0);cx.quadraticCurveTo(a-6,-h*.7,a+w,-h);cx.quadraticCurveTo(a+w*.95,-h*.4,a+w*.72,0);cx.fill();cx.fillStyle='#c9dfe0';cx.beginPath();cx.moveTo(a+w*.72,0);cx.quadraticCurveTo(a+w*.95,-h*.4,a+w,-h);cx.quadraticCurveTo(a+w*.62,-h*.5,a+w*.5,0);cx.fill()}}
+  if(city==6){cx.beginPath();cx.moveTo(-70,0);cx.bezierCurveTo(-46,-60,-40,-188,-2,-186);cx.bezierCurveTo(34,-184,34,-60,66,0);cx.fill();cx.fillStyle=dark;cx.beginPath();cx.moveTo(-2,-186);cx.bezierCurveTo(34,-184,34,-60,66,0);cx.lineTo(18,0);cx.bezierCurveTo(16,-90,14,-160,-2,-186);cx.fill()}
+  cx.restore();
+}
+function monster(){
+  const g=H-22,bob=calm?0:Math.sin(T*2.4)*1.6,lean=mood=='roar'?.07:mood=='sad'?-.03:0,st=step>0?Math.abs(Math.sin(step*9))*7:0;
+  const M='#ff5d73',D='#c9354f',L='#ff8a96',Y='#ffd23f';
+  cx.save();cx.translate(70+(mood=='roar'?6:0),g);
+  cx.fillStyle='#0004';cx.beginPath();cx.ellipse(-4,1,62,6,0,0,7);cx.fill();
+  // tail
+  const tw=calm?0:Math.sin(T*1.7)*6;
+  cx.fillStyle=D;cx.beginPath();cx.moveTo(-10,-58);cx.bezierCurveTo(-44,-46,-44,-6,-78,-22+tw);cx.bezierCurveTo(-60,6,-30,4,-4,-6);cx.fill();
+  // far leg + arm
+  cx.beginPath();cx.roundRect(6,-34,27,35,9);cx.fill();
+  cx.translate(0,-st+bob*.4);cx.rotate(lean);
+  // back plates: angle brackets, big to small
+  cx.strokeStyle=Y;cx.lineWidth=6;cx.lineJoin='miter';cx.lineCap='butt';
+  for(const[x,y,s]of[[-17,-140,9],[-28,-117,12],[-35,-91,14],[-38,-62,12]]){cx.beginPath();cx.moveTo(x+s*.7,y-s);cx.lineTo(x-s*.6,y);cx.lineTo(x+s*.7,y+s);cx.stroke()}
+  // body
+  cx.fillStyle=M;cx.beginPath();cx.moveTo(-30,-10);cx.bezierCurveTo(-50,-60,-30,-108,-18,-128);cx.lineTo(26,-122);cx.bezierCurveTo(34,-96,50,-60,34,-10);cx.quadraticCurveTo(2,2,-30,-10);cx.fill();
+  cx.fillStyle=D;cx.beginPath();cx.moveTo(-30,-10);cx.bezierCurveTo(-50,-60,-30,-108,-18,-128);cx.lineTo(-8,-127);cx.bezierCurveTo(-26,-90,-34,-50,-14,-6);cx.fill();
+  // belly terminal
+  cx.fillStyle='#04262b';cx.beginPath();cx.roundRect(-8,-74,44,38,7);cx.fill();cx.strokeStyle=L;cx.lineWidth=3;cx.stroke();
+  cx.fillStyle='#8dffcf';cx.font='700 13px ui-monospace,Menlo,monospace';cx.textAlign='left';
+  const cur=calm||Math.floor(T*2)%2?'_':' ';
+  cx.fillText(mood=='roar'?'run!':mood=='sad'?'null':mood=='happy'?'0 ok':'>'+cur,-1,-50);
+  // near leg
+  cx.fillStyle=L;cx.beginPath();cx.roundRect(-30,-36,33,37+st,11);cx.fill();cx.fillStyle='#fff';for(const x of[-13,-5,3]){cx.beginPath();cx.arc(x,-1+st,4,Math.PI,0);cx.fill()}
+  // head
+  const o=jaw*15;
+  cx.save();cx.translate(4,-126);cx.rotate(-jaw*.12);
+  cx.fillStyle=D;cx.beginPath();cx.moveTo(0,8);cx.lineTo(48,8+o);cx.quadraticCurveTo(56,20+o,42,22+o);cx.lineTo(4,24);cx.fill(); // jaw
+  if(jaw>.1){cx.fillStyle='#4a0a18';poly([[10,4],[52,4],[46,9+o],[10,14]]);cx.fillStyle='#fff';for(let i=0;i<3;i++)poly([[28+i*8,8+o*(.6+i*.13)],[32+i*8,2+o*(.6+i*.13)],[36+i*8,9+o*(.6+i*.13)]])}
+  cx.fillStyle=M;cx.beginPath();cx.moveTo(-26,22);cx.bezierCurveTo(-36,-24,-8,-42,16,-36);cx.bezierCurveTo(30,-33,34,-22,50,-20);cx.quadraticCurveTo(68,-16,62,4);cx.quadraticCurveTo(58,10,46,9);cx.lineTo(16,9);cx.lineTo(8,24);cx.fill();
+  cx.fillStyle='#fff';for(let i=0;i<4;i++)poly([[27+i*8,8],[35+i*8,8],[31+i*8,15]]);
+  cx.fillStyle='#7d1429';cx.beginPath();cx.arc(55,-10,2.6,0,7);cx.fill();
+  cx.fillStyle='#fff';cx.beginPath();cx.arc(19,-17,10,0,7);cx.fill();cx.fillStyle='#04262b';cx.beginPath();cx.arc(22+(mood=='sad'?-2:0),-16+(mood=='sad'?4:0),5,0,7);cx.fill();cx.fillStyle='#fff';cx.beginPath();cx.arc(24,-18,1.7,0,7);cx.fill();
+  cx.strokeStyle='#7d1429';cx.lineWidth=5;cx.lineCap='round';cx.beginPath();if(mood=='sad'){cx.moveTo(8,-24);cx.lineTo(28,-31)}else{cx.moveTo(8,-33);cx.lineTo(29,-24)}cx.stroke();
+  cx.fillStyle=Y;poly([[-10,-32],[-22,-56],[4,-37]]);poly([[-24,-16],[-42,-32],[-20,-28]]); // horns
+  cx.restore();
+  // near arm
+  cx.strokeStyle=L;cx.lineWidth=13;cx.lineCap='round';cx.beginPath();cx.moveTo(18,-96);const up=mood=='roar'?-16:mood=='happy'?-24:4;cx.quadraticCurveTo(38,-84,48,-88+up);cx.stroke();
+  cx.fillStyle='#fff';for(const d of[-5,0,5]){cx.beginPath();cx.arc(54,-88+up+d,2.6,0,7);cx.fill()}
+  cx.restore();
+}
+function cloud(x,y,s){cx.beginPath();cx.arc(x,y,16*s,0,7);cx.arc(x+20*s,y-8*s,20*s,0,7);cx.arc(x+44*s,y,15*s,0,7);cx.rect(x,y,44*s,15*s);cx.fill()}
+function frame(){
+  const C=CITIES[city],g=H-26;
+  cx.setTransform(S,0,0,S,0,0);
+  if(shake>.1&&!calm)cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  const sk=cx.createLinearGradient(0,0,0,H);sk.addColorStop(0,C.sky[0]);sk.addColorStop(1,C.sky[1]);cx.fillStyle=sk;cx.fillRect(-10,-10,W+20,H+20);
+  cx.fillStyle='#fff8';cx.beginPath();cx.arc(W*.46,92,34,0,7);cx.fill();
+  cx.fillStyle='#fff6';const dr=calm?0:T*4;cloud((W*.1+dr)%(W+80)-60,74,.8);cloud((W*.8+dr*.6)%(W+80)-60,64,1);
+  cx.fillStyle=C.far;const r=rnd(city+40);for(let x=-6;x<W;x+=22){const h=26+r()*52;cx.fillRect(x,g-h,23,h)}
+  landmark();blds.forEach(b=>b.back&&drawB(b));blds.forEach(b=>!b.back&&drawB(b));
+  cx.fillStyle='#04262b';cx.fillRect(-10,g,W+20,40);cx.fillStyle='#fff6';for(let x=8;x<W;x+=34)cx.fillRect(x,g+13,17,2.5);
+  if(beam>0){ // breath from the open mouth to the target
+    const x0=128,y0=H-22-120,x1=beamTo,y1=H-60;
+    for(const[w,c]of[[26,'#ffd23f77'],[15,'#ffd23f'],[6,'#fff']]){cx.strokeStyle=c;cx.lineWidth=w*beam*(calm?1:.85+Math.random()*.3);cx.lineCap='round';cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke()}
+  }
+  monster();
+  for(const p of parts){cx.globalAlpha=Math.max(0,Math.min(1,p.l*1.6));cx.fillStyle=p.c;if(p.s){cx.font=`700 ${p.r}px ui-monospace,Menlo,monospace`;cx.fillText(p.s,p.x,p.y)}else{cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill()}}
+  cx.globalAlpha=1;
+}
+const SYM=['{','}',';','</>','()','&&','[]','==','=>'];
+function burst(x,y,n){for(let i=0;i<n;i++){const a=Math.random();parts.push({x,y,vx:(Math.random()-.5)*150,vy:-40-Math.random()*130,l:.7+Math.random()*.7,r:a<.5?5+Math.random()*10:13+Math.random()*9,c:a<.5?['#fff','#e8d9c0','#8a7f78'][i%3]:['#ffd23f','#ff5d73','#04262b'][i%3],s:a<.5?0:SYM[i%SYM.length],g:a<.5?20:260})}}
+let prev=0,timerHook=()=>{};
+function loop(t){
+  const dt=Math.min(.05,(t-prev)/1000||0);prev=t;T+=dt;
+  shake*=Math.pow(.02,dt);step=Math.max(0,step-dt);
+  const want=mood=='roar'||mood=='happy'?1:0;jaw+=(want-jaw)*Math.min(1,dt*12);
+  for(const b of[...blds,lm])if(b.down&&b.fall<1)b.fall=Math.min(1,b.fall+dt*1.5);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
+  timerHook(dt);frame();requestAnimationFrame(loop);
+}
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(2.5,devicePixelRatio||1);if(!r.height)return;cv.width=r.width*d;cv.height=r.height*d;H=r.height<200?235:275;S=cv.height/H;W=cv.width/S;if(W<330){S=cv.width/330;W=330;H=cv.height/S}}
+new ResizeObserver(()=>{size();frame()}).observe(cv);
+
+/* ============================================================
+   5. SOUND (off until switched on)
+   ============================================================ */
+const mem={get(k,d){try{return JSON.parse(localStorage.getItem('cz-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('cz-'+k,JSON.stringify(v))}catch{}}};
+let ac,sound=mem.get('sound',false);
+function noise(len,f,vol){if(!sound)return;try{ac??=new AudioContext();ac.resume();const b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;q.frequency.value=f;g.gain.value=vol;s.connect(q).connect(g).connect(ac.destination);s.start()}catch{}}
+function roar(){if(!sound)return;try{ac??=new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='sawtooth';o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(48,t+.8);g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.connect(g).connect(ac.destination);o.start();o.stop(t+1)}catch{}}
+function sndUI(){$('snd').setAttribute('aria-pressed',sound);$('sndon').style.display=sound?'':'none';$('sndoff').style.display=sound?'none':''}
+$('snd').onclick=()=>{sound=!sound;mem.set('sound',sound);sndUI();roar()};
+
+/* ============================================================
+   6. THE GAME
+   ============================================================ */
+const TIMES=[[30,'30 sec'],[60,'60 sec'],[0,'No timer']],esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let limit=mem.get('limit',30),run=null,left=0,phase='home',token=0;
+const now=new Date(),dayNo=Math.round((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(2026,11,27))/864e5)+1;
+const shuffle=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const all=Q.map((_,i)=>i);
+function dailySet(){const per=Math.floor(Q.length/7),d=dayNo+7000,bl=Math.floor(d/per);return shuffle(all,rnd(bl*7919+13)).slice(d%per*7,d%per*7+7)}
+function show(id){for(const s of['home','play','res','end'])$(s).hidden=s!==id;phase=id;$('panel').scrollTop=0;$('quit').hidden=id=='home';$('clock').hidden=id!='play'||!limit;$('pct').hidden=id=='home'||id=='end'}
+function head(a,b){$('city').innerHTML=`<b>${esc(a)}</b><span>${esc(b)}</span>`}
+function home(){
+  token++;run=null;ans.blur();setCity(dayNo%7);mood='idle';beam=0;show('home');head('Codezilla','Seven cities are in the way');
+  const d=mem.get('daily',null);$('daily').textContent=d&&d.day==dayNo?`Today's run: ${avg(d.res)}% destroyed`:"Play today's run";
+  $('packs').innerHTML=Object.entries(PACKS).map(([k,[n,s]])=>{const b=mem.get('best-'+k,0);return`<button class="alt" data-k="${k}">${n}<small>${b?`Best: ${b}%`:s}</small></button>`}).join('');
+  $('times').innerHTML=TIMES.map(([v,n])=>`<button data-v="${v}" aria-pressed="${v==limit}">${n}</button>`).join('');
+}
+const avg=r=>Math.round(r.reduce((a,x)=>a+x.p,0)/7);
+function start(mode){
+  const pool=mode=='all'?all:all.filter(i=>Q[i].p.split(',').includes(mode));
+  run={mode,ids:mode=='daily'?dailySet():shuffle(pool,Math.random).slice(0,7),i:0,res:[]};ask();
+}
+function ask(){
+  const q=Q[run.ids[run.i]];token++;setCity(run.i);mood='idle';step=.7;left=limit;
+  show('play');head(CITIES[run.i].n,`City ${run.i+1} of 7`);$('pct').textContent='0%';
+  $('q').textContent=q.q;$('msg').textContent='';ans.value='';ans.placeholder=q.ph||'Type one answer';ans.disabled=false;ans.focus();
+}
+const ans=$('ans');
+timerHook=dt=>{if(phase!='play'||!limit||document.hidden||ans.disabled)return;left-=dt;const f=Math.max(0,left/limit);$('clock').firstElementChild.style.transform=`scaleX(${f})`;$('clock').classList.toggle('low',f<.25);if(left<=0)miss('Time is up')};
+$('f').onsubmit=e=>{
+  e.preventDefault();if(ans.disabled||!ans.value.trim())return;
+  const q=Q[run.ids[run.i]],r=check(q,ans.value);
+  if(!r.name){const m=$('msg');m.textContent=r.no||`"${ans.value.trim()}" isn't in the answer bank. Try another.`;m.classList.remove('bad');void m.offsetWidth;m.classList.add('bad');ans.select();ans.focus();return}
+  ans.disabled=true;ans.blur();document.body.classList.remove('typing');attack(r);
+};
+$('skip').onclick=()=>{if(!ans.disabled)miss('City skipped')};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function attack(r){
+  const my=++token,p=TIERS[r.t][1],n=Math.round(p/10);
+  run.res.push({a:r.name,p,t:r.t});
+  mood='roar';step=.5;roar();shake=5;$('msg').textContent=r.typo?`Read as "${r.name}"`:'Attack!';
+  await wait(450);if(my!=token)return;
+  const {l,w}=box();
+  for(let k=0;k<n;k++){
+    const b=blds[k],x=l+Math.floor(k/2)*w+w/2;beam=.5+r.t*.18;beamTo=x;b.down=1;burst(x,H-60,calm?4:12+r.t*3);shake=6+r.t*3;noise(.5,260,.5);
+    $('pct').textContent=Math.round((k+1)/n*p)+'%';await wait(n>5?170:260);if(my!=token)return;
+  }
+  if(p==100){lm.down=1;shake=20;noise(1.4,140,.9);burst(l+(W-l)*.56,H-90,calm?6:50);await wait(350);if(my!=token)return}
+  beam=0;mood='happy';await wait(750);if(my!=token)return;
+  result(TIERS[r.t][0],`<code>${esc(r.name)}</code> destroyed <b>${p}%</b> of ${CITIES[run.i].n}. ${TIERS[r.t][2]}`,r.t);
+}
+function miss(why){ans.disabled=true;ans.blur();document.body.classList.remove('typing');token++;run.res.push({a:'No answer',p:0,t:-1});mood='sad';result(why,`${CITIES[run.i].n} survives. The next one might not.`,-1)}
+function result(title,html,t){
+  const q=Q[run.ids[run.i]];build(q);show('res');
+  $('rt').textContent=title;
+  const rare=shuffle(q.tiers[4],Math.random).slice(0,3).map(x=>`<code>${esc(x)}</code>`).join(' &nbsp; ');
+  $('rd').innerHTML=html+(t<4?`<br>Would have flattened it: ${rare}`:'');
+  $('next').textContent=run.i<6?'Next city':'See the damage';
+  $('bd').open=false;$('bank').innerHTML=q.tiers.map((a,i)=>`<h3>${TIERS[i][1]}% ${TIERS[i][0]}</h3><p>${a.map(esc).join(q.op?' &nbsp; ':', ')}</p>`).join('');
+}
+$('next').onclick=()=>{run.i++;run.i<7?ask():finish()};
+function finish(){
+  const s=avg(run.res);token++;
+  if(run.mode=='daily')mem.set('daily',{day:dayNo,res:run.res,ids:run.ids});
+  else if(s>mem.get('best-'+run.mode,0))mem.set('best-'+run.mode,s);
+  ending();
+}
+function ending(){
+  const s=avg(run.res);mood=s?'happy':'sad';beam=0;show('end');head(run.mode=='daily'?`Daily run ${dayNo}`:PACKS[run.mode][0]+' pack','Final damage');
+  $('tot').textContent=s+'%';$('line').textContent=s>=80?'of the world is rubble. Legendary.':s>=50?'of the world is rubble. Terrifying work.':s>=25?'of the world is rubble. A good stomp.':'of the world is rubble. The rare answers do the damage.';
+  $('rows').innerHTML=run.res.map((r,i)=>`<div><i style="width:${r.p}%"></i><span>${CITIES[i].n}: ${esc(r.a)}</span><b>${r.p}%</b></div>`).join('');
+  $('again').textContent=run.mode=='daily'?'Play a mixed run':'Play again';$('copy').textContent='Copy result';
+}
+$('again').onclick=()=>start(run.mode=='daily'?'all':run.mode);
+$('menu').onclick=$('quit').onclick=home;
+$('copy').onclick=async()=>{const sq=['⬜','🟩','🟨','🟧','🟥','💥'],t=`Codezilla ${run.mode=='daily'?'daily '+dayNo:PACKS[run.mode][0]}\n${run.res.map(r=>sq[r.t+1]).join('')}\n${avg(run.res)}% of the world destroyed`;try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy was blocked'}};
+$('daily').onclick=()=>{const d=mem.get('daily',null);if(d&&d.day==dayNo){run={mode:'daily',ids:d.ids,i:7,res:d.res};ending()}else start('daily')};
+$('packs').onclick=e=>{const b=e.target.closest('button');if(b)start(b.dataset.k)};
+$('times').onclick=e=>{const b=e.target.closest('button');if(b){limit=+b.dataset.v;mem.set('limit',limit);for(const x of $('times').children)x.setAttribute('aria-pressed',x==b)}};
+const touch=matchMedia('(pointer:coarse)').matches;
+ans.onfocus=()=>{if(touch)document.body.classList.add('typing')};
+ans.onblur=()=>setTimeout(()=>{if(document.activeElement!==ans)document.body.classList.remove('typing')},150);
+
+window.CZ={Q,check,build}; // handy for testing answers in the console: CZ.check(CZ.Q[0],'zig')
+window.claude?.hot?.snapshot(()=>run&&phase!='end'?{ids:run.ids,mode:run.mode,i:run.res.length,res:run.res}:{});
+const boot=d=>{sndUI();home();if(d?.ids){run={mode:d.mode,ids:d.ids,i:d.i,res:d.res};d.i<7?ask():finish()}size();requestAnimationFrame(loop)};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
