@@ -61,6 +61,7 @@ button{border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
 
 <style>
 #home h1{font-size:clamp(36px,11vw,52px);color:var(--sun);text-align:center}
+#mine{width:100%;margin-top:12px}
 #hits{margin:12px 0 0;text-align:center;color:var(--soft)}
 #home .how{margin:8px 0 14px;padding:0;list-style:none;counter-reset:n}
 #home .how li{counter-increment:n;padding:4px 0 4px 32px;position:relative}
@@ -77,6 +78,7 @@ h2.sm{font:700 16px/1.3 Rubik,sans-serif;margin:18px 0 8px}
   <h1>Codezilla</h1>
   <ol class="how"><li>A coding question appears. Type one answer.</li><li>If it's in the answer bank, Codezilla attacks.</li><li>The rarer your answer, the more city falls.</li></ol>
   <button class="go" id="daily">Play today's run</button>
+  <button class="alt" id="mine" hidden></button>
   <p id="hits" hidden></p>
   <h2 class="sm">Or pick a pack</h2>
   <div class="packs" id="packs"></div>
@@ -109,6 +111,7 @@ h2.sm{font:700 16px/1.3 Rubik,sans-serif;margin:18px 0 8px}
 #res p{margin:6px 0 12px}
 #res code{font-weight:700;font-size:18px}
 #res .go{margin:4px 0 14px}
+#crowd{background:var(--lift);border-radius:10px;padding:9px 12px}
 details{background:var(--deep);border-radius:12px;padding:0 14px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:500;cursor:pointer}
 summary::before{content:"+";font-weight:700;width:22px;color:var(--sun)}
@@ -120,6 +123,7 @@ details[open] summary::before{content:"–"}
 <section id="res" class="wrap" hidden>
   <div class="tier big" id="rt"></div>
   <p id="rd"></p>
+  <p id="crowd" hidden></p>
   <button class="go" id="next">Next city</button>
   <details id="bd"><summary>See the full answer bank</summary><div class="bank" id="bank"></div></details>
 </section>
@@ -138,6 +142,29 @@ details[open] summary::before{content:"–"}
   <div id="rows"></div>
   <button class="go" id="again">Play again</button>
   <div class="two"><button class="alt" id="copy">Copy result</button><button class="alt" id="menu">Menu</button></div>
+</section>
+
+<style>
+#me h2{font-size:28px;color:var(--sun);margin-bottom:12px}
+#nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+#nums div{background:var(--deep);border-radius:12px;padding:10px 4px;font-size:14px;color:var(--soft)}
+#nums b{display:block;font-size:26px;line-height:1.2;color:#fff}
+#past{display:grid;gap:6px}
+#past div{position:relative;background:var(--deep);border-radius:8px;overflow:hidden;padding:6px 10px;display:flex;justify-content:space-between;font-size:15px}
+#past i{position:absolute;inset:0 auto 0 0;background:#b32b43}
+#past span,#past b{position:relative}
+#gems{margin:0 0 16px;color:var(--soft);overflow-wrap:anywhere}
+#me .alt{width:100%;margin-top:10px}
+</style>
+<section id="me" class="wrap" hidden>
+  <h2>Your record</h2>
+  <div id="nums"></div>
+  <h2 class="sm" style="color:inherit;font-size:16px">Last games</h2>
+  <div id="past"></div>
+  <h2 class="sm" style="color:inherit;font-size:16px">Your 100% answers</h2>
+  <p id="gems"></p>
+  <button class="go" id="back">Back to menu</button>
+  <button class="alt" id="wipe">Clear my record</button>
 </section>
 </main>
 </div>
@@ -411,21 +438,49 @@ const now=new Date(),dayNo=Math.round((Date.UTC(now.getFullYear(),now.getMonth()
 const shuffle=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const all=Q.map((_,i)=>i);
 function dailySet(){const per=Math.floor(Q.length/7),d=dayNo+7000,bl=Math.floor(d/per);return shuffle(all,rnd(bl*7919+13)).slice(d%per*7,d%per*7+7)}
-function show(id){for(const s of['home','play','res','end'])$(s).hidden=s!==id;phase=id;$('panel').scrollTop=0;$('quit').hidden=id=='home';$('clock').hidden=id!='play'||!limit;$('pct').hidden=id=='home'||id=='end'}
+/* ---------- What the game remembers (on this device only) ----------
+   seen = question ids, oldest first, so packs can show new ones first
+   hist = finished games, streak and the player's 100% answers        */
+const slug=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+Q.forEach(q=>q.id=slug(q.q)); // made from the wording: changing a question's wording starts its memory again
+function markSeen(q){mem.set('seen',[...mem.get('seen',[]).filter(x=>x!==q.id),q.id])}
+function freshFirst(pool){const seen=mem.get('seen',[]);return shuffle(pool,Math.random).sort((a,b)=>seen.indexOf(Q[a].id)-seen.indexOf(Q[b].id))} // never seen = -1, so it comes first
+const blank={games:0,sum:0,streak:0,best:0,last:0,past:[],gems:[]};
+const hist=()=>({...blank,...mem.get('hist',{})});
+const streakNow=h=>h.last>=dayNo-1?h.streak:0;
+function remember(){
+  const h=hist(),s=avg(run.res);
+  if(h.last!==dayNo)h.streak=h.last===dayNo-1?h.streak+1:1; // first game today
+  h.last=dayNo;h.best=Math.max(h.best,h.streak);h.games++;h.sum+=s;
+  h.past=[{m:run.mode,s,d:dayNo},...h.past].slice(0,10);
+  h.gems=[...new Set([...run.res.filter(r=>r.t===4).map(r=>r.a),...h.gems])].slice(0,60);
+  mem.set('hist',h);
+}
+const days=n=>n===1?'1 day':n+' days';
+function record(){
+  const h=hist();show('me');head('Codezilla','Your record');
+  $('nums').innerHTML=[[streakNow(h),'day streak'],[h.games,h.games===1?'game':'games'],[Math.round(h.sum/Math.max(1,h.games))+'%','average']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
+  const ago=d=>dayNo-d<=0?'today':dayNo-d===1?'yesterday':days(dayNo-d)+' ago';
+  $('past').innerHTML=h.past.map(g=>`<div><i style="width:${+g.s}%"></i><span>${g.m=='daily'?'Daily run':PACKS[g.m]?.[0]||'Game'}, ${ago(g.d)}</span><b>${+g.s}%</b></div>`).join('');
+  $('gems').textContent=h.gems.length?h.gems.join(', '):'None yet. Your rarest answers will be kept here.';
+  $('wipe').textContent='Clear my record';
+}
+function show(id){for(const s of['home','play','res','end','me'])$(s).hidden=s!==id;phase=id;$('panel').scrollTop=0;$('quit').hidden=id=='home';$('clock').hidden=id!='play'||!limit;$('pct').hidden=id!='play'&&id!='res'}
 function head(a,b){$('city').innerHTML=`<b>${esc(a)}</b><span>${esc(b)}</span>`}
 function home(){
   token++;run=null;ans.blur();setCity(0);mood='idle';beam=0;show('home');head('Codezilla','Northern Ireland is in the way');
   const d=mem.get('daily',null);$('daily').textContent=d&&d.day==dayNo?`Today's run: ${avg(d.res)}% destroyed`:"Play today's run";
+  const h=hist(),st=streakNow(h);$('mine').hidden=!h.games;$('mine').textContent=st>1?`Your record: ${days(st)} in a row`:'Your record';
   $('packs').innerHTML=Object.entries(PACKS).map(([k,[n,s]])=>{const b=mem.get('best-'+k,0);return`<button class="alt" data-k="${k}">${n}<small>${b?`Best: ${b}%`:s}</small></button>`}).join('');
   $('times').innerHTML=TIMES.map(([v,n])=>`<button data-v="${v}" aria-pressed="${v==limit}">${n}</button>`).join('');
 }
 const avg=r=>Math.round(r.reduce((a,x)=>a+x.p,0)/7);
 function start(mode){
   const pool=mode=='all'?all:all.filter(i=>Q[i].p.split(',').includes(mode));
-  run={mode,ids:mode=='daily'?dailySet():shuffle(pool,Math.random).slice(0,7),i:0,res:[]};ask();
+  run={mode,ids:mode=='daily'?dailySet():shuffle(freshFirst(pool).slice(0,7),Math.random),i:0,res:[]};ask();
 }
 function ask(){
-  const q=Q[run.ids[run.i]];token++;setCity(run.i);mood='idle';step=.7;left=limit;
+  const q=Q[run.ids[run.i]];token++;markSeen(q);setCity(run.i);mood='idle';step=.7;left=limit;
   show('play');head(CITIES[run.i].n,`City ${run.i+1} of 7`);$('pct').textContent='0%';
   $('q').textContent=q.q;$('msg').textContent='';ans.value='';ans.placeholder=q.ph||'Type one answer';ans.disabled=false;ans.focus();
 }
@@ -441,7 +496,7 @@ $('skip').onclick=()=>{if(!ans.disabled)miss('City skipped')};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function attack(r){
   const my=++token,p=TIERS[r.t][1],n=Math.round(p/10);
-  run.res.push({a:r.name,p,t:r.t});
+  run.res.push({a:r.name,p,t:r.t});const others=crowd(Q[run.ids[run.i]],r.name);
   mood='roar';step=.5;roar();shake=5;$('msg').textContent=r.typo?`Read as "${r.name}"`:'Attack!';
   await wait(450);if(my!=token)return;
   const {l,w}=box();
@@ -452,11 +507,12 @@ async function attack(r){
   if(p==100){lm.down=1;shake=20;noise(1.4,140,.9);burst(l+(W-l)*.56,H-90,calm?6:50);await wait(350);if(my!=token)return}
   beam=0;mood='happy';await wait(750);if(my!=token)return;
   result(TIERS[r.t][0],`<code>${esc(r.name)}</code> destroyed <b>${p}%</b> of ${CITIES[run.i].n}. ${TIERS[r.t][2]}`,r.t);
+  const line=await others;if(line&&my===token&&phase==='res'){$('crowd').textContent=line;$('crowd').hidden=false}
 }
 function miss(why){ans.disabled=true;ans.blur();document.body.classList.remove('typing');token++;run.res.push({a:'No answer',p:0,t:-1});mood='sad';result(why,`${CITIES[run.i].n} survives. The next one might not.`,-1)}
 function result(title,html,t){
   const q=Q[run.ids[run.i]];build(q);show('res');
-  $('rt').textContent=title;
+  $('rt').textContent=title;$('crowd').hidden=true;
   const rare=shuffle(q.tiers[4],Math.random).slice(0,3).map(x=>`<code>${esc(x)}</code>`).join(' &nbsp; ');
   $('rd').innerHTML=html+(t<4?`<br>Would have flattened it: ${rare}`:'');
   $('next').textContent=run.i<6?'Next city':'See the damage';
@@ -467,7 +523,7 @@ function finish(){
   const s=avg(run.res);token++;
   if(run.mode=='daily')mem.set('daily',{day:dayNo,res:run.res,ids:run.ids});
   else if(s>mem.get('best-'+run.mode,0))mem.set('best-'+run.mode,s);
-  ending();
+  remember();ending();
 }
 function ending(){
   const s=avg(run.res);mood=s?'happy':'sad';beam=0;show('end');head(run.mode=='daily'?`Daily run ${dayNo}`:PACKS[run.mode][0]+' pack','Final damage');
@@ -476,7 +532,9 @@ function ending(){
   $('again').textContent=run.mode=='daily'?'Play a mixed run':'Play again';$('copy').textContent='Copy result';
 }
 $('again').onclick=()=>start(run.mode=='daily'?'all':run.mode);
-$('menu').onclick=$('quit').onclick=home;
+$('menu').onclick=$('quit').onclick=$('back').onclick=home;
+$('mine').onclick=record;
+$('wipe').onclick=()=>{const b=$('wipe');if(b.textContent!=='Tap again to clear it'){b.textContent='Tap again to clear it';return}mem.set('hist',{});mem.set('seen',[]);for(const k in PACKS)mem.set('best-'+k,0);home()};
 $('copy').onclick=async()=>{const sq=['⬜','🟩','🟨','🟧','🟥','💥'],t=`Codezilla ${run.mode=='daily'?'daily '+dayNo:PACKS[run.mode][0]}\n${run.res.map(r=>sq[r.t+1]).join('')}\n${avg(run.res)}% of Northern Ireland destroyed`;try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy was blocked'}};
 $('daily').onclick=()=>{const d=mem.get('daily',null);if(d&&d.day==dayNo){run={mode:'daily',ids:d.ids,i:7,res:d.res};ending()}else start('daily')};
 $('packs').onclick=e=>{const b=e.target.closest('button');if(b)start(b.dataset.k)};
@@ -486,16 +544,32 @@ ans.onfocus=()=>{if(touch)document.body.classList.add('typing')};
 ans.onblur=()=>setTimeout(()=>{if(document.activeElement!==ans)document.body.classList.remove('typing')},150);
 
 /* ============================================================
-   7. VISITOR COUNTER (GoatCounter, no cookies)
+   7. SHARED NUMBERS (GoatCounter, no cookies)
    Runs only on the live GitHub page, so testing isn't counted.
-   If it is blocked or offline the line simply stays hidden.
+   Counts visits, and which accepted answers people give. Only
+   answers from the bank are sent, never what was typed.
+   If it is blocked or offline, these lines simply stay hidden.
    ============================================================ */
-const GOAT='https://codezilla.goatcounter.com';
-if(location.hostname.endsWith('.github.io')){
+const GOAT='https://codezilla.goatcounter.com',LIVE=location.hostname.endsWith('.github.io'),ENOUGH=10;
+// how many times a page or event has been counted; start = the day counting began
+async function tally(path){
+  try{const r=await fetch(`${GOAT}/counter/${encodeURIComponent(path)}.json?start=2026-12-27&hour=${Math.floor(Date.now()/36e5)}`,{cache:'no-store',signal:AbortSignal.timeout(6000)});
+    if(r.status===404)return 0;if(!r.ok)return null;return+String((await r.json()).count).replace(/\D/g,'')||0}catch{return null}
+}
+const code=a=>a.toLowerCase().replace(/[^a-z0-9]/g,c=>'_'+c.codePointAt(0).toString(16)); // C++ and C# stay different
+async function crowd(q,answer){
+  if(!LIVE)return'';
+  const asked='question/'+q.id,said=`answer/${q.id}/${code(answer)}`;
+  const[n,same]=await Promise.all([tally(asked),tally(said)]);
+  for(const[path,title]of[[asked,q.q],[said,`${q.q}: ${answer}`]])try{window.goatcounter?.count?.({path,title,event:true})}catch{}
+  if(n===null||same===null||n<ENOUGH)return''; // too few players for a fair percentage
+  const pc=Math.round(Math.min(same,n)/n*100);
+  return same===0?'None of the other players counted so far said this.':pc<1?'Fewer than 1% of players said this.':`About ${pc}% of players said this.`;
+}
+if(LIVE){
   window.goatcounter={path:'/CodeZilla/'};
   const tag=document.createElement('script');tag.async=true;tag.src='https://gc.zgo.at/count.js';tag.dataset.goatcounter=GOAT+'/count';document.head.append(tag);
-  // start = the day counting began; the hour on the end stops an old "not allowed" reply being remembered
-  fetch(GOAT+'/counter/TOTAL.json?start=2026-12-27&hour='+Math.floor(Date.now()/36e5),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.count&&d.count!=='0'){$('hits').textContent=`${d.count} ${d.count==='1'?'visit':'visits'} so far`;$('hits').hidden=false}}).catch(()=>{});
+  tally('/CodeZilla').then(n=>{if(n){$('hits').textContent=`${n.toLocaleString('en-GB')} ${n===1?'visit':'visits'} so far`;$('hits').hidden=false}});
 }
 
 window.CZ={Q,check,build}; // handy for testing answers in the console: CZ.check(CZ.Q[0],'zig')
